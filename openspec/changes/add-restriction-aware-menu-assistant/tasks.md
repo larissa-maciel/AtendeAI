@@ -11,12 +11,12 @@
 
 ## 2. Restaurantes e usuários
 
-- [ ] 2.1 Criar model, schema, repository, controller e rota `POST /restaurants` — verificar com testes dos cenários "Restaurante criado" e "Nome vazio"
-- [ ] 2.2 Reescrever o model `User` com `restaurant_id`, `external_id`, `name`, `restrictions` (JSON) e `UNIQUE (restaurant_id, external_id)`, removendo `preferences` — verificar com teste de repositório que a unicidade vale por restaurante
-- [ ] 2.3 Implementar a validação de `restrictions` no schema (trim, item não vazio, até 100 caracteres, até 20 itens, deduplicação sem diferenciar caixa) — verificar com testes unitários de cada regra da spec "Formato das restrições"
-- [ ] 2.4 Criar a dependência que resolve `(restaurant_id, external_id)` para o usuário, respondendo `404` quando não existe no restaurante — verificar com teste do cenário "Usuário de outro restaurante"
-- [ ] 2.5 Criar as rotas `POST /restaurants/{restaurant_id}/users`, `GET /restaurants/{restaurant_id}/users/{external_id}` e `PUT /restaurants/{restaurant_id}/users/{external_id}/restrictions` — verificar com testes de todos os cenários da spec `restaurant-tenancy`
-- [ ] 2.6 Remover a rota `POST /users` e o controller antigo — verificar que o caminho não aparece em `/openapi.json`
+- [x] 2.1 Criar model, schema, repository, controller e rota `POST /restaurants` — verificar com testes dos cenários "Restaurante criado" e "Nome vazio"
+- [x] 2.2 Reescrever o model `User` com `restaurant_id`, `external_id`, `name`, `restrictions` (JSON) e `UNIQUE (restaurant_id, external_id)`, removendo `preferences` — verificar com teste de repositório que a unicidade vale por restaurante
+- [x] 2.3 Implementar a validação de `restrictions` no schema (trim, item não vazio, até 100 caracteres, até 20 itens, deduplicação sem diferenciar caixa) — verificar com testes unitários de cada regra da spec "Formato das restrições"
+- [x] 2.4 Criar a dependência que resolve `(restaurant_id, external_id)` para o usuário, respondendo `404` quando não existe no restaurante — verificar com teste do cenário "Usuário de outro restaurante"
+- [x] 2.5 Criar as rotas `POST /restaurants/{restaurant_id}/users`, `GET /restaurants/{restaurant_id}/users/{external_id}` e `PUT /restaurants/{restaurant_id}/users/{external_id}/restrictions` — verificar com testes de todos os cenários da spec `restaurant-tenancy`
+- [x] 2.6 Remover a rota `POST /users` e o controller antigo — verificar que o caminho não aparece em `/openapi.json`
 
 ## 3. Ingestão do cardápio
 

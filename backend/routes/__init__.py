@@ -1,5 +1,11 @@
 from routes.conversation import router as conversation_router
 from routes.message import router as message_router
+from routes.restaurant import router as restaurant_router
 from routes.user import router as user_router
 
-__all__ = ["user_router", "conversation_router", "message_router"]
+__all__ = [
+    "conversation_router",
+    "message_router",
+    "restaurant_router",
+    "user_router",
+]
