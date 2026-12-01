@@ -7,6 +7,7 @@ from data.database import Base
 from models.mixins import TimestampMixin
 
 if TYPE_CHECKING:
+    from models.dish import Dish
     from models.user import User
 
 
@@ -21,4 +22,9 @@ class Restaurant(TimestampMixin, Base):
     users: Mapped[list["User"]] = relationship(
         back_populates="restaurant",
         cascade="all, delete-orphan",
+    )
+    dishes: Mapped[list["Dish"]] = relationship(
+        back_populates="restaurant",
+        cascade="all, delete-orphan",
+        order_by="Dish.position",
     )
