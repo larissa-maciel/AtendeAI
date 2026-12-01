@@ -1,0 +1,22 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Private assistant instructions
+CLAUDE.md
+
+# Local data: personal data of end users and generated FAISS indexes
+backend/data/*.sqlite3
+backend/data/indexes/
