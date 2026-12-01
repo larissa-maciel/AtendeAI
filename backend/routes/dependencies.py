@@ -1,13 +1,18 @@
 from typing import Annotated
 
-from fastapi import Depends, Query
+from fastapi import Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from core.exceptions import NotFoundError
+from core.settings import settings
 from data.database import get_db
 from models import Restaurant, User
 from repositories import RestaurantRepository, UserRepository
 from schemas.pagination import PageParams
+from services.ingestion.menu_ingestion import MenuIngestionService
+from services.ingestion.ocr import TesseractMenuTextExtractor
+from services.ingestion.rag import DishIndexStore
+from services.ingestion.structuring import build_menu_structurer
 
 DbSession = Annotated[Session, Depends(get_db)]
 PageQuery = Annotated[PageParams, Query()]
@@ -37,3 +42,24 @@ def get_user(external_id: str, restaurant: RestaurantDep, db: DbSession) -> User
 
 
 UserDep = Annotated[User, Depends(get_user)]
+
+
+def get_index_store(request: Request) -> DishIndexStore:
+    """Devolve o armazenamento de índices criado na subida da aplicação."""
+    return request.app.state.index_store
+
+
+IndexStoreDep = Annotated[DishIndexStore, Depends(get_index_store)]
+
+
+def get_ingestion_service(index_store: IndexStoreDep) -> MenuIngestionService:
+    """Monta o serviço de ingestão de cardápio com as dependências reais.
+
+    Os testes substituem esta função por uma que devolve o serviço com OCR,
+    LLM e embeddings falsos.
+    """
+    extractor = TesseractMenuTextExtractor(lang=settings.tesseract_lang, psm=settings.tesseract_psm)
+    return MenuIngestionService(extractor, build_menu_structurer(), index_store)
+
+
+IngestionServiceDep = Annotated[MenuIngestionService, Depends(get_ingestion_service)]

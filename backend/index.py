@@ -8,8 +8,11 @@ from fastapi import FastAPI
 from sqlalchemy.exc import OperationalError
 
 from core.error_handlers import register_error_handlers
+from core.request_limits import limit_menu_upload_size
+from core.settings import settings
 from data.database import Base, engine
-from routes import conversation_router, message_router, restaurant_router, user_router
+from routes import conversation_router, menu_router, message_router, restaurant_router, user_router
+from services.ingestion.rag import DishIndexStore, build_embeddings
 
 logger = logging.getLogger(__name__)
 
@@ -39,16 +42,26 @@ def wait_for_db(max_retries: int = 10, delay: int = 3) -> None:
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    """Prepara o banco antes de a API começar a receber requisições."""
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Prepara o banco e carrega o modelo de embedding antes de a API receber requisições.
+
+    O modelo é carregado uma única vez e guardado em `app.state`: assim a
+    primeira mensagem de um cliente não paga o carregamento, que leva dezenas
+    de segundos e baixa o modelo na primeira execução.
+    """
     wait_for_db()
+    embeddings = build_embeddings()
+    app.state.embeddings = embeddings
+    app.state.index_store = DishIndexStore(settings.indexes_dir, embeddings)
     yield
 
 
 app = FastAPI(title="AtendeAI", lifespan=lifespan)
 register_error_handlers(app)
+app.middleware("http")(limit_menu_upload_size)
 app.include_router(restaurant_router)
 app.include_router(user_router)
+app.include_router(menu_router)
 app.include_router(conversation_router)
 app.include_router(message_router)
 
