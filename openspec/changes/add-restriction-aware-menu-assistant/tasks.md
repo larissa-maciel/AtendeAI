@@ -2,12 +2,12 @@
 
 ## 1. Base: dependências, configuração e testes
 
-- [ ] 1.1 Adicionar ao `pyproject.toml` `langgraph`, `langchain-community`, `langchain-huggingface`, `sentence-transformers`, `faiss-cpu`, `pytesseract`, `pillow` e `python-multipart`; remover `langchain-ollama`; configurar o índice CPU do PyTorch (`[[tool.uv.index]]` explícito + `[tool.uv.sources]`) — verificar que `uv sync` conclui e que `uv run python -c "import torch; print(torch.__version__, torch.cuda.is_available())"` mostra uma versão `+cpu` e `False`
-- [ ] 1.2 Adicionar grupo de dev com `pytest` e `httpx`, e configurar `[tool.pytest.ini_options]` com `pythonpath = ["backend"]` e `testpaths = ["backend/tests"]` — verificar que `uv run pytest` executa sem erro de coleta
-- [ ] 1.3 Criar `backend/tests/conftest.py` com banco SQLite temporário por teste, override de `get_db` e `TestClient` — verificar com um teste de fumaça que sobe a aplicação e recebe `404` numa rota inexistente
-- [ ] 1.4 Adicionar as chaves de D11 em `core/settings.py` e em `.env.example`, e trocar o import de `services/graph/utils/llm.py` para `core.settings` — verificar que `cd backend && uv run python -c "from services.graph.utils.llm import get_llm"` roda sem erro
-- [ ] 1.5 Criar o schema genérico `Page[T]` e a dependência de paginação (D12) — verificar com testes unitários: valores padrão, `page=0` e `page_size=101` rejeitados
-- [ ] 1.6 Documentar no `README.md` a instalação: pacotes `tesseract-ocr`/`tesseract-ocr-por`, `uv sync`, variáveis do `.env` e como rodar os testes — verificar seguindo os passos num terminal limpo
+- [x] 1.1 Adicionar ao `pyproject.toml` `langgraph`, `langchain-huggingface`, `sentence-transformers`, `faiss-cpu`, `pytesseract`, `pillow` e `python-multipart`; remover `langchain-ollama`; configurar o índice CPU do PyTorch (`[[tool.uv.index]]` explícito + `[tool.uv.sources]`) — verificar que `uv sync` conclui e que `uv run python -c "import torch; print(torch.__version__, torch.cuda.is_available())"` mostra uma versão `+cpu` e `False`
+- [x] 1.2 Adicionar grupo de dev com `pytest` e `httpx`, e configurar `[tool.pytest.ini_options]` com `pythonpath = ["backend"]` e `testpaths = ["backend/tests"]` — verificar que `uv run pytest` executa sem erro de coleta
+- [x] 1.3 Criar `backend/tests/conftest.py` com banco SQLite temporário por teste, override de `get_db` e `TestClient` — verificar com um teste de fumaça que sobe a aplicação e recebe `404` numa rota inexistente
+- [x] 1.4 Adicionar as chaves de D11 em `core/settings.py` e em `.env.example`, e trocar o import de `services/graph/utils/llm.py` para `core.settings` — verificar que `cd backend && uv run python -c "from services.graph.utils.llm import get_llm"` roda sem erro
+- [x] 1.5 Criar o schema genérico `Page[T]` e a dependência de paginação (D12) — verificar com testes unitários: valores padrão, `page=0` e `page_size=101` rejeitados
+- [x] 1.6 Documentar no `README.md` a instalação: pacotes `tesseract-ocr`/`tesseract-ocr-por`, `uv sync`, variáveis do `.env` e como rodar os testes — verificar seguindo os passos num terminal limpo
 
 ## 2. Restaurantes e usuários
 

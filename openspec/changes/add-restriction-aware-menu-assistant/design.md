@@ -110,21 +110,23 @@ POST /restaurants/{id}/menu  (1..10 imagens)
 
 ```
 backend/data/indexes/
-  1/   index.faiss  index.pkl
-  2/   index.faiss  index.pkl
+  1/   index.faiss
+  2/   index.faiss
 ```
 
-- Cada documento tem `page_content` = nome, categoria, descrição e ingredientes do prato em texto corrido, e `metadata` = `{dish_id, restaurant_id}`.
+- O `faiss-cpu` é usado direto, sem o wrapper do LangChain. Cada prato vira um vetor gerado a partir do nome, categoria, descrição e ingredientes em texto corrido, gravado com o `dish_id` como identificador num `IndexIDMap2` sobre `IndexFlatIP`. Com vetores normalizados, o produto interno é a similaridade de cosseno.
+- O índice só responde "quais `dish_id` estão mais perto desta consulta"; os dados do prato vêm sempre do SQL. Não existe docstore.
+- Persistência com `faiss.write_index` e `faiss.read_index`, o formato binário do próprio FAISS, sem pickle.
 - **Escrita:** sempre reconstrução completa a partir dos pratos do restaurante no SQL. Cardápios têm dezenas de pratos; reconstruir custa menos que manter atualização incremental correta.
 - **Leitura:** cache em memória por `restaurant_id`, guardando junto o `mtime` de `index.faiss`. Se o arquivo mudou, o índice é recarregado. Isso cobre a troca feita pelo envio e funciona mesmo com mais de um processo servindo a API.
 - **Concorrência na escrita:** um `threading.Lock` por restaurante serializa envios simultâneos no mesmo processo. Vários processos enviando o cardápio do mesmo restaurante ao mesmo tempo é um caso fora do escopo.
-- `FAISS.load_local` exige `allow_dangerous_deserialization=True` porque o docstore é um pickle. É aceitável porque só a própria aplicação escreve nesse diretório; nenhum arquivo enviado pelo cliente vai para lá.
-- **Alternativa considerada: um índice único filtrado por `restaurant_id`.** Rejeitada: o filtro do FAISS no LangChain é aplicado depois da busca (busca `fetch_k` vizinhos e só então filtra), então um restaurante pequeno num índice grande pode ficar sem resultado; todo envio reconstruiria o índice de todos; e esquecer o filtro uma vez vaza o cardápio de outro restaurante.
+- **Alternativa considerada: o wrapper `FAISS` do `langchain-community`.** Rejeitada: o pacote está sendo descontinuado e não recebe mais manutenção, e o wrapper grava um docstore em pickle que exige `allow_dangerous_deserialization=True` na leitura. Com o SQL guardando os pratos, esse docstore seria redundante.
+- **Alternativa considerada: um índice único filtrado por `restaurant_id`.** Rejeitada: todo envio reconstruiria o índice de todos os restaurantes, toda busca precisaria aplicar o filtro, e esquecer o filtro uma vez vaza o cardápio de outro restaurante.
 
 ### D5. Embeddings locais
 
 - `HuggingFaceEmbeddings` (`langchain-huggingface`) com `intfloat/multilingual-e5-small`: 118M parâmetros, licença MIT, multilíngue, roda bem em CPU.
-- O e5 foi treinado com prefixos: `encode_kwargs={"prompt": "passage: ", "normalize_embeddings": True}` para os pratos e `query_encode_kwargs={"prompt": "query: ", "normalize_embeddings": True}` para as buscas. O prefixo é aplicado na codificação e não fica gravado no `page_content`.
+- O e5 foi treinado com prefixos: `encode_kwargs={"prompt": "passage: ", "normalize_embeddings": True}` para os pratos e `query_encode_kwargs={"prompt": "query: ", "normalize_embeddings": True}` para as buscas. O prefixo é aplicado na codificação e não faz parte do texto do prato.
 - Instância única, carregada no `lifespan` da aplicação, para que a primeira requisição não pague o carregamento do modelo.
 - PyTorch só CPU via índice dedicado no `pyproject.toml` (`[[tool.uv.index]]` apontando para `download.pytorch.org/whl/cpu`, com `explicit = true`, e `[tool.uv.sources]` fixando `torch` nele). O PyTorch padrão do PyPI no Linux traz CUDA e ocupa vários GB.
 - Nome do modelo em `settings`. Trocar o modelo exige reconstruir todos os índices; para isso existe uma função de reindexação que percorre os restaurantes a partir do SQL.
@@ -164,7 +166,7 @@ Estado (`TypedDict`): `messages` (histórico + mensagens do turno, com reducer `
 ### D7. Tool `search_menu`
 
 - Assinatura vista pelo LLM: `search_menu(query: str)`. O `restaurant_id` é lido do estado do grafo pelo runtime da tool e **não** faz parte do schema; o modelo não tem como escolher outro restaurante.
-- Busca os `k=6` documentos mais próximos, pega os `dish_id` e carrega os pratos completos do SQL.
+- Busca os `k=6` vetores mais próximos, cujos identificadores já são `dish_id`, e carrega os pratos completos do SQL.
 - `response_format="content_and_artifact"`: o `content` é o texto que o modelo lê (nome, descrição, ingredientes, preço); o `artifact` é a lista de pratos estruturada, que fica na `ToolMessage` e não vai para o modelo. O validador usa o artifact.
 - Restaurante sem índice: `content` informa que o cardápio não está disponível e o `artifact` vem vazio.
 
@@ -207,7 +209,6 @@ Um schema genérico `Page[T]` com `items`, `total`, `page` e `page_size`, e uma 
 - [Envio do cardápio leva dezenas de segundos] → aceitável para o MVP; o cliente da API precisa de timeout compatível. Processamento assíncrono fica para quando houver uso real.
 - [Limite de requisições da Groq: cada mensagem faz ao menos 3 chamadas] → erro 429 vira `503` com mensagem clara; o volume do MVP não deve atingir o limite.
 - [PyTorch e modelo pesam centenas de MB, e o modelo é baixado no primeiro uso] → índice CPU do PyTorch; o download acontece no `lifespan`, não no meio de uma requisição.
-- [Desserialização de pickle no `load_local`] → só a aplicação escreve em `indexes_dir`; nenhum caminho de upload grava lá.
 - [Sem autenticação, qualquer um com acesso à API troca cardápio e lê restrições] → aceitável só em ambiente local; a API não deve ser exposta publicamente antes da change do widget.
 - [Restrições alimentares podem ser dado de saúde (dado pessoal sensível na LGPD) e vão no prompt para a Groq, fora do Brasil] → nesta change, enviar só as restrições, sem nome nem identificador do cliente; base legal, transferência internacional e minimização são revistas na change do widget, antes de qualquer cliente real.
 
