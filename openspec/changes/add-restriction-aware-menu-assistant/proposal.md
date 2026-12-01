@@ -32,7 +32,7 @@ Hoje o AtendeAI só grava mensagens com uma resposta simulada: não existe agent
 - **Código**: `backend/models/`, `schemas/`, `repositories/`, `controllers/` e `routes/` de usuário, conversa e mensagem são reescritos; novos módulos para restaurante e prato; `backend/services/graph/` e `backend/services/ingestion/` deixam de ser esqueletos vazios. `services/graph/utils/llm.py` corrige o import `backend.core.settings`, que não resolve quando a API roda a partir de `backend/`.
 - **API**: todas as rotas atuais mudam de caminho e de contrato.
 - **Banco**: sem Alembic, o `create_all` não altera tabelas existentes; o `backend/data/db.sqlite3` de desenvolvimento precisa ser recriado.
-- **Dependências Python**: `langgraph` (explícita), `langchain-huggingface`, `sentence-transformers`, `torch` (índice CPU), `faiss-cpu`, `langchain-community`, `pytesseract`, `pillow`, `python-multipart`. `langchain-ollama` deixa de ser necessária.
+- **Dependências Python**: `langgraph` (explícita), `langchain-huggingface`, `sentence-transformers`, `torch` (índice CPU), `faiss-cpu`, `pytesseract`, `pillow`, `python-multipart`. `langchain-ollama` deixa de ser necessária.
 - **Sistema**: pacotes `tesseract-ocr` e `tesseract-ocr-por` precisam estar instalados no host ou na imagem.
 - **Disco**: índices em `backend/data/indexes/<restaurant_id>/`; modelo de embedding (~470 MB) baixado do Hugging Face no primeiro uso.
 - **Custo de LLM**: cada mensagem passa a fazer pelo menos 3 chamadas à Groq (assistente com tool, assistente com resposta, validador), e cada upload faz 1 chamada de estruturação.

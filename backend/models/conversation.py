@@ -13,7 +13,7 @@ class Conversation(Base):
 
     user = relationship(
         "User",
-        back_populates="conversation"
+        back_populates="conversations"
     )
 
     messages = relationship(

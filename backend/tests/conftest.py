@@ -1,0 +1,79 @@
+import os
+from collections.abc import Iterator
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import Engine, create_engine
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """Garante uma chave da Groq fictícia para que as configurações carreguem sem `.env`.
+
+    Os testes nunca chamam a Groq de verdade: LLM, embeddings e OCR são
+    substituídos por versões falsas.
+    """
+    if not (os.environ.get("GROQ_API_KEY") or os.environ.get("GROK_API_KEY")):
+        os.environ["GROQ_API_KEY"] = "test-key"
+
+
+@pytest.fixture
+def engine() -> Iterator[Engine]:
+    """Cria um banco SQLite em memória, isolado por teste, com todas as tabelas."""
+    from data.database import Base
+    import models
+
+    test_engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(bind=test_engine)
+    yield test_engine
+    test_engine.dispose()
+
+
+@pytest.fixture
+def session_factory(engine: Engine) -> sessionmaker[Session]:
+    """Fábrica de sessões ligada ao banco do teste."""
+    return sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+
+@pytest.fixture
+def db_session(session_factory: sessionmaker[Session]) -> Iterator[Session]:
+    """Sessão para testes de repositório e de serviço."""
+    session = session_factory()
+    try:
+        yield session
+    finally:
+        session.close()
+
+
+@pytest.fixture
+def app(session_factory: sessionmaker[Session]):
+    """Aplicação FastAPI com `get_db` apontando para o banco do teste.
+
+    O `lifespan` não roda, porque o `TestClient` não é usado como gerenciador
+    de contexto: os testes não tocam o banco local nem carregam o modelo de
+    embedding.
+    """
+    from data.database import get_db
+    from index import app as fastapi_app
+
+    def override_get_db() -> Iterator[Session]:
+        session = session_factory()
+        try:
+            yield session
+        finally:
+            session.close()
+
+    fastapi_app.dependency_overrides[get_db] = override_get_db
+    yield fastapi_app
+    fastapi_app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def client(app) -> TestClient:
+    """Cliente HTTP de teste da aplicação."""
+    return TestClient(app)
