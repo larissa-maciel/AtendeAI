@@ -90,10 +90,10 @@ POST /restaurants/{id}/menu  (1..10 imagens)
    v
  lock do restaurante (em memoria)
    SQL: DELETE dishes do restaurante; INSERT novos; flush (gera ids)
-   FAISS: monta o indice novo em data/indexes/<id>.tmp/
+   FAISS: monta o indice novo em data/indexes/<id>/index.faiss.tmp
    falhou? -> ROLLBACK, apaga .tmp ------------> 500, cardapio antigo intacto
    COMMIT
-   troca de diretorio: <id> -> <id>.old ; <id>.tmp -> <id> ; apaga <id>.old
+   troca do arquivo: os.replace(index.faiss.tmp, index.faiss)
    |
    v
  201 com os pratos gravados
@@ -101,8 +101,13 @@ POST /restaurants/{id}/menu  (1..10 imagens)
 
 - **Estruturar antes de indexar.** Texto cru de OCR, picotado em pedaços, mistura pratos e preços. O validador precisa de "prato X tem os ingredientes Y", então cada prato vira um registro e um documento.
 - **SQL antes do FAISS.** O SQL é a fonte da verdade: lista e pagina os pratos, entrega os dados completos ao validador e permite reconstruir todos os índices se o modelo de embedding mudar, sem refazer OCR.
-- **O índice é montado antes do commit** para que uma falha de indexação desfaça também a troca no SQL. A troca de diretório acontece depois do commit e é feita por `rename`, que é atômico no mesmo sistema de arquivos.
+- **O índice é montado antes do commit** para que uma falha de indexação desfaça também a troca no SQL. A troca acontece depois do commit e é um `os.replace` do arquivo, que é atômico no mesmo sistema de arquivos. Como o índice é um arquivo único, não há janela em que o restaurante fique sem índice, o que existiria se a troca fosse de diretório.
+- **Saída estruturada por `json_schema`.** O `with_structured_output` padrão (tool calling) falha com o `gpt-oss` da Groq, e o `json_mode` também. O texto do cardápio vai delimitado por `<cardapio>` no prompt, com as tags escritas na própria foto removidas, para que uma frase de instrução na imagem não vire ordem para o modelo. O validador do grafo (D8) usa o mesmo método.
 - **OCR atrás de uma interface** (`MenuTextExtractor`), com a implementação Tesseract como única nesta change. Trocar por um modelo de visão no futuro não mexe no resto do pipeline.
+- **Validação do envio na entrada, antes de qualquer processamento.** O tipo do arquivo é decidido pela assinatura dos bytes (JPEG, PNG e WEBP), não pelo `Content-Type`, que o cliente declara livremente. Cada arquivo é lido com no máximo o limite mais um byte, para recusar um arquivo enorme sem carregá-lo. O Starlette grava os arquivos em disco antes de a rota rodar, então um middleware barra pelo `Content-Length` o corpo maior que o máximo possível (limite por arquivo vezes a quantidade, mais 1 MB de margem). Um corpo sem `Content-Length` (chunked) não é barrado no middleware e cai no limite por arquivo da rota.
+- **Dimensões da imagem também são limitadas** (40 milhões de pixels), antes de decodificar e na ampliação do pré-processamento: uma imagem pequena em bytes pode descomprimir para bilhões de pixels, e uma imagem comprida e estreita seria esticada sem limite.
+- **Imagem corrompida ou ilegível é erro do cliente (`422`)**; só o Tesseract ausente no servidor é erro interno (`500`). A Groq indisponível durante a estruturação responde `503`, como na conversa, e o cardápio anterior segue valendo.
+- **O envio devolve a lista completa de pratos, sem paginar**: ela é o resultado da operação e serve para o restaurante conferir a leitura. A listagem de consulta (`GET .../menu/dishes`) é paginada.
 - **Processamento síncrono**, dentro da requisição. Alternativa considerada: tarefa em segundo plano com consulta de status. Rejeitada para o MVP porque exige guardar estado do job e um contrato de polling; um cardápio leva dezenas de segundos, o que é aceitável numa tela de administração.
 - **Alternativa considerada: modelo de visão no lugar do Tesseract.** Fora do escopo por decisão do produto; a interface acima deixa a porta aberta.
 
@@ -116,9 +121,9 @@ backend/data/indexes/
 
 - O `faiss-cpu` é usado direto, sem o wrapper do LangChain. Cada prato vira um vetor gerado a partir do nome, categoria, descrição e ingredientes em texto corrido, gravado com o `dish_id` como identificador num `IndexIDMap2` sobre `IndexFlatIP`. Com vetores normalizados, o produto interno é a similaridade de cosseno.
 - O índice só responde "quais `dish_id` estão mais perto desta consulta"; os dados do prato vêm sempre do SQL. Não existe docstore.
-- Persistência com `faiss.write_index` e `faiss.read_index`, o formato binário do próprio FAISS, sem pickle.
+- Persistência no formato binário do próprio FAISS, sem pickle, gravado e lido como bytes pelo Python (`faiss.serialize_index` e `faiss.deserialize_index`) em vez de por caminho: assim a biblioteca em C não precisa abrir caminhos com acento, que já causaram problema em outro projeto.
 - **Escrita:** sempre reconstrução completa a partir dos pratos do restaurante no SQL. Cardápios têm dezenas de pratos; reconstruir custa menos que manter atualização incremental correta.
-- **Leitura:** cache em memória por `restaurant_id`, guardando junto o `mtime` de `index.faiss`. Se o arquivo mudou, o índice é recarregado. Isso cobre a troca feita pelo envio e funciona mesmo com mais de um processo servindo a API.
+- **Leitura:** cache em memória por `restaurant_id`, guardando junto a assinatura de `index.faiss` (data de modificação, inode e tamanho). Se o arquivo mudou, o índice é recarregado. Isso cobre a troca feita pelo envio e funciona mesmo com mais de um processo servindo a API.
 - **Concorrência na escrita:** um `threading.Lock` por restaurante serializa envios simultâneos no mesmo processo. Vários processos enviando o cardápio do mesmo restaurante ao mesmo tempo é um caso fora do escopo.
 - **Alternativa considerada: o wrapper `FAISS` do `langchain-community`.** Rejeitada: o pacote está sendo descontinuado e não recebe mais manutenção, e o wrapper grava um docstore em pickle que exige `allow_dangerous_deserialization=True` na leitura. Com o SQL guardando os pratos, esse docstore seria redundante.
 - **Alternativa considerada: um índice único filtrado por `restaurant_id`.** Rejeitada: todo envio reconstruiria o índice de todos os restaurantes, toda busca precisaria aplicar o filtro, e esquecer o filtro uma vez vaza o cardápio de outro restaurante.
@@ -130,6 +135,7 @@ backend/data/indexes/
 - Instância única, carregada no `lifespan` da aplicação, para que a primeira requisição não pague o carregamento do modelo.
 - PyTorch só CPU via índice dedicado no `pyproject.toml` (`[[tool.uv.index]]` apontando para `download.pytorch.org/whl/cpu`, com `explicit = true`, e `[tool.uv.sources]` fixando `torch` nele). O PyTorch padrão do PyPI no Linux traz CUDA e ocupa vários GB.
 - Nome do modelo em `settings`. Trocar o modelo exige reconstruir todos os índices; para isso existe uma função de reindexação que percorre os restaurantes a partir do SQL.
+- **Limites medidos do `e5-small`** (8 pratos e 8 consultas de teste, 2026-12-01; amostra pequena, serve de indício e não de benchmark): com os prefixos acerta o prato em primeiro lugar em 6 de 8 consultas, contra 5 de 8 sem eles. Consultas concretas (ingrediente ou nome do prato: "salmão", "feijão", "massa") acertam; consultas abstratas ou de categoria ("prato com peixe", "opção vegetariana") erram, e a negação é invertida ("algo sem carne" trouxe uma lasanha de carne moída em primeiro). Por isso o assistente deve buscar por termos concretos e nunca por negação; a exclusão por restrição é trabalho do validador, que lê os ingredientes reais no SQL. Se cardápios reais mostrarem recall ruim, o próximo passo é testar `multilingual-e5-base` ou `bge-m3`, trocando só `embedding_model` e reindexando.
 - Alternativas consideradas: Groq (sem modelo de embedding na conta); xAI (outro provedor e outra chave); Ollama (mais um serviço para operar); `fastembed` (mais leve, mas com menos modelos multilíngues na versão Python).
 
 ### D6. Grafo LangGraph
@@ -202,6 +208,8 @@ Um schema genérico `Page[T]` com `items`, `total`, `page` e `page_size`, e uma 
 
 ## Risks / Trade-offs
 
+- [A publicação do índice falha depois do commit do SQL] → muito improvável, porque é um `os.replace` no mesmo diretório em que o arquivo acabou de ser gravado; se ocorrer, a listagem mostra o cardápio novo e a busca usa o antigo até o próximo envio ou a reindexação, e a resposta `500` avisa o restaurante para reenviar.
+- [Corpo de envio sem `Content-Length`] → não é barrado no middleware; o limite por arquivo da rota ainda vale, mas o Starlette pode ter gravado o corpo em disco antes. Aceitável para o MVP sem autenticação em ambiente local; a change do widget revisita isso junto com a autenticação.
 - [Tesseract erra em foto de cardápio: colunas, fontes decorativas, iluminação] → pré-processamento com Pillow, `psm` configurável, a resposta do envio devolve os pratos para o restaurante conferir, e a interface de OCR permite troca futura.
 - [O `gpt-oss-20b` deixa de chamar a tool e inventa prato] → a checagem (1) do validador reprova e pede a busca; se nos testes isso for frequente, `assistant_model` passa para `openai/gpt-oss-120b` sem mudar código.
 - [O cardápio não lista todos os ingredientes] → o validador só checa o que está escrito; a orientação obrigatória de confirmar com a equipe cobre a lacuna.

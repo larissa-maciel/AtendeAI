@@ -20,14 +20,14 @@
 
 ## 3. Ingestão do cardápio
 
-- [ ] 3.1 Criar o model `Dish` e o repository com substituição do cardápio do restaurante, listagem paginada por `position` e busca por ids preservando a ordem pedida — verificar com testes de repositório
-- [ ] 3.2 Criar a interface `MenuTextExtractor` e a implementação com Pillow + Tesseract (`tesseract_lang`, `tesseract_psm`) — verificar com teste que gera uma imagem com texto pelo Pillow e confere o texto lido, pulado quando o Tesseract não está instalado
-- [ ] 3.3 Criar a estruturação de pratos com o LLM (`temperature=0`, saída estruturada `MenuExtraction`, prompt em português proibindo inventar informação) — verificar com teste usando modelo falso que pratos sem nome são descartados e campos ausentes ficam vazios
-- [ ] 3.4 Criar o provedor de embeddings (`multilingual-e5-small` com prefixos `passage: `/`query: ` e normalização) carregado no `lifespan`, injetável para os testes usarem embeddings falsos — verificar com comando manual que gera um vetor de dimensão 384
-- [ ] 3.5 Criar o armazenamento de índices por restaurante: montagem em `<id>.tmp`, troca por `rename`, cache com `mtime`, lock por restaurante e reindexação de todos os restaurantes a partir do SQL — verificar com testes: troca substitui o índice, falha na montagem preserva o anterior, alteração do arquivo força recarga, dois restaurantes não se enxergam
-- [ ] 3.6 Criar o serviço de ingestão que orquestra D3 — verificar com testes usando extrator, LLM e embeddings falsos: sucesso substitui; texto vazio dá `422` e preserva; nenhum prato dá `422` e preserva; falha de índice dá `500` e preserva listagem e busca
-- [ ] 3.7 Criar as rotas `POST /restaurants/{restaurant_id}/menu` (multipart, limites de quantidade, tipo e tamanho) e `GET /restaurants/{restaurant_id}/menu/dishes` paginada — verificar com testes de todos os cenários da spec `menu-ingestion`
-- [ ] 3.8 Documentar no `README.md` o envio de cardápio: formatos, limites, substituição do cardápio anterior e tempo esperado — verificar o exemplo de `curl` documentado contra a aplicação rodando
+- [x] 3.1 Criar o model `Dish` e o repository com substituição do cardápio do restaurante, listagem paginada por `position` e busca por ids preservando a ordem pedida — verificar com testes de repositório
+- [x] 3.2 Criar a interface `MenuTextExtractor` e a implementação com Pillow + Tesseract (`tesseract_lang`, `tesseract_psm`) — verificar com teste que gera uma imagem com texto pelo Pillow e confere o texto lido, pulado quando o Tesseract não está instalado
+- [x] 3.3 Criar a estruturação de pratos com o LLM (`temperature=0`, saída estruturada `MenuExtraction`, prompt em português proibindo inventar informação) — verificar com teste usando modelo falso que pratos sem nome são descartados e campos ausentes ficam vazios
+- [x] 3.4 Criar o provedor de embeddings (`multilingual-e5-small` com prefixos `passage: `/`query: ` e normalização) carregado no `lifespan`, injetável para os testes usarem embeddings falsos — verificar com comando manual que gera um vetor de dimensão 384
+- [x] 3.5 Criar o armazenamento de índices por restaurante: montagem em `<id>.tmp`, troca por `rename`, cache com `mtime`, lock por restaurante e reindexação de todos os restaurantes a partir do SQL — verificar com testes: troca substitui o índice, falha na montagem preserva o anterior, alteração do arquivo força recarga, dois restaurantes não se enxergam
+- [x] 3.6 Criar o serviço de ingestão que orquestra D3 — verificar com testes usando extrator, LLM e embeddings falsos: sucesso substitui; texto vazio dá `422` e preserva; nenhum prato dá `422` e preserva; falha de índice dá `500` e preserva listagem e busca
+- [x] 3.7 Criar as rotas `POST /restaurants/{restaurant_id}/menu` (multipart, limites de quantidade, tipo e tamanho) e `GET /restaurants/{restaurant_id}/menu/dishes` paginada — verificar com testes de todos os cenários da spec `menu-ingestion`
+- [x] 3.8 Documentar no `README.md` o envio de cardápio: formatos, limites, substituição do cardápio anterior e tempo esperado — verificar o exemplo de `curl` documentado contra a aplicação rodando
 
 ## 4. Grafo do assistente
 

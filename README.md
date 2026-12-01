@@ -59,3 +59,57 @@ Na raiz do projeto:
 Os testes não chamam a Groq, não baixam o modelo de embedding e não tocam o
 banco local: LLM, embeddings e OCR são substituídos por versões falsas, e cada
 teste usa um banco SQLite próprio em memória.
+
+## Enviando o cardápio de um restaurante
+
+O restaurante envia as fotos do cardápio e o sistema lê o texto (OCR), separa os
+pratos com um modelo de linguagem e deixa o cardápio pronto para o assistente
+consultar. Não há autenticação ainda: **não exponha a API publicamente**.
+
+Cadastre o restaurante e envie as fotos (de 1 a 10, na ordem das páginas):
+
+    curl -X POST http://localhost:8000/restaurants \
+      -H "Content-Type: application/json" \
+      -d '{"name": "Cantina da Praça"}'
+
+    curl -X POST http://localhost:8000/restaurants/1/menu \
+      -F "images=@cardapio-pagina-1.jpg" \
+      -F "images=@cardapio-pagina-2.jpg"
+
+A resposta (`201`) traz os pratos lidos, na ordem do cardápio, para o
+restaurante conferir:
+
+    [
+      {"id": 1, "position": 0, "name": "Risoto de cogumelos",
+       "description": null, "ingredients": ["arroz arbóreo", "shiitake", "parmesão"],
+       "price": 52.0, "category": "PRINCIPAIS"}
+    ]
+
+Para ver o cardápio atual, paginado (`page` a partir de 1, `page_size` até 100):
+
+    curl "http://localhost:8000/restaurants/1/menu/dishes?page=1&page_size=20"
+
+Regras do envio:
+
+- Formatos aceitos: JPEG, PNG e WEBP, até 10 MB cada. O tipo é conferido pelo
+  conteúdo do arquivo, não pelo nome nem pelo `Content-Type`.
+- Cada envio **substitui** o cardápio anterior por inteiro. Reenviar as mesmas
+  fotos dá sempre o mesmo resultado, sem pratos duplicados.
+- O envio é tudo ou nada: se qualquer etapa falhar, o cardápio anterior continua
+  valendo, tanto na listagem quanto na busca do assistente.
+- O processamento é síncrono e leva alguns segundos por página (OCR e chamada à
+  Groq). Use um timeout generoso no cliente.
+- Só entra no cardápio o que está escrito nas fotos: ingredientes não citados
+  ficam vazios e nunca são deduzidos.
+- Fotos de frente, bem iluminadas e com o texto legível dão leituras melhores.
+
+Respostas de erro:
+
+| Status | Quando |
+| --- | --- |
+| `404` | O restaurante não existe. |
+| `413` | Alguma imagem passa do tamanho máximo, ou o envio inteiro é grande demais. |
+| `415` | Algum arquivo não é JPEG, PNG ou WEBP. |
+| `422` | Nenhuma imagem enviada, mais de 10, texto ilegível ou nenhum prato identificado. |
+| `500` | Falha ao salvar o cardápio; o anterior foi mantido. |
+| `503` | A Groq está indisponível; o cardápio anterior foi mantido. |
