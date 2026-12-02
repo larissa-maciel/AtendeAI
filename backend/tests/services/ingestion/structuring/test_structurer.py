@@ -5,6 +5,7 @@ from langchain_core.exceptions import OutputParserException
 from langchain_core.runnables import RunnableLambda
 
 from core.exceptions import LLMUnavailableError, UnreadableMenuError
+from services.ingestion.structuring import structurer as structurer_module
 from services.ingestion.structuring.extraction import ExtractedDish, MenuExtraction
 from services.ingestion.structuring.prompts import MENU_STRUCTURER_SYSTEM_PROMPT
 from services.ingestion.structuring.structurer import (
@@ -164,6 +165,23 @@ def test_build_menu_structurer_uses_json_schema_output() -> None:
     structurer = build_menu_structurer()
 
     assert isinstance(structurer, MenuStructurer)
+
+
+def test_build_menu_structurer_asks_for_low_reasoning(monkeypatch: pytest.MonkeyPatch) -> None:
+    """O estruturador pede raciocínio baixo, que evita geração vazia e pratos perdidos em cardápios longos."""
+    requested: dict = {}
+    real_get_llm = structurer_module.get_llm
+
+    def spy_get_llm(model: str, **kwargs: object):
+        """Guarda os argumentos recebidos e devolve o cliente real, sem chamar a rede."""
+        requested.update(kwargs)
+        return real_get_llm(model, **kwargs)
+
+    monkeypatch.setattr(structurer_module, "get_llm", spy_get_llm)
+
+    build_menu_structurer()
+
+    assert requested == {"reasoning_effort": "low"}
 
 
 def test_provider_failure_becomes_llm_unavailable() -> None:

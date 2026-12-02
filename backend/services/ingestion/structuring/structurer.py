@@ -99,9 +99,12 @@ def build_menu_structurer() -> MenuStructurer:
 
     A saída estruturada usa `json_schema`: o método padrão, por tool calling,
     falha com o `gpt-oss`, que devolve o nome da tool como `functions.<nome>` e
-    o parser do LangChain não o reconhece.
+    o parser do LangChain não o reconhece. O raciocínio é reduzido a `low`:
+    estruturar o texto não exige pensar muito, e no padrão o modelo gastava o
+    limite de saída raciocinando, o que gerava recusas da Groq e cardápios
+    longos voltando com pratos faltando.
     """
-    llm = get_llm(settings.menu_structurer_model).with_structured_output(
+    llm = get_llm(settings.menu_structurer_model, reasoning_effort="low").with_structured_output(
         MenuExtraction, method="json_schema"
     )
     return MenuStructurer(llm)
