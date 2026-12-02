@@ -4,7 +4,35 @@ Assistente de atendimento para restaurantes. Ele recomenda pratos do cardápio
 de cada restaurante e confere, antes de responder, se a recomendação respeita
 as restrições alimentares cadastradas para o cliente.
 
-## Requisitos
+## Rodando com Docker
+
+O caminho mais curto: só o Docker precisa estar instalado. O Tesseract com
+português, o PyTorch só CPU e o restante das dependências já vêm na imagem.
+
+    cp .env.example .env      # preencha GROQ_API_KEY
+    docker compose up -d --wait
+
+A API responde em <http://localhost:8000/docs> e `GET /health` devolve
+`{"status": "ok"}` quando ela está pronta.
+
+- **A primeira subida é lenta** (cerca de um minuto, mais em conexões lentas):
+  além de construir a imagem, ela baixa o modelo de embedding (cerca de 470 MB).
+  As seguintes levam em torno de 15 segundos.
+- **Os dados ficam em dois volumes nomeados.** `atendeai_data` guarda o banco e
+  os índices; `atendeai_hf_cache` guarda o modelo de embedding.
+- **`docker compose down` preserva tudo.** Restaurantes, cardápios e o modelo
+  continuam lá na próxima subida. **`docker compose down -v` apaga os volumes**:
+  os dados somem e o modelo é baixado de novo.
+- **Reconstruir após mudar o código:** `docker compose up -d --build --wait`.
+- **Logs:** `docker compose logs -f backend`.
+- **Porta e endereço:** `BACKEND_PORT` (padrão `8000`) e `BACKEND_HOST` (padrão
+  `127.0.0.1`), no `.env`. Por padrão a porta só aceita conexões da própria
+  máquina, porque a API ainda não tem autenticação: **não mude `BACKEND_HOST`
+  para `0.0.0.0`** sem colocar algo na frente que controle o acesso.
+- **Um único processo servidor.** O SQLite e o índice em disco não foram feitos
+  para várias réplicas; escalar exige antes trocar o banco.
+
+## Requisitos (sem Docker)
 
 - Python 3.12
 - [uv](https://docs.astral.sh/uv/)
@@ -35,11 +63,13 @@ vários GB da versão com CUDA. Na primeira subida da API, o modelo de embedding
 | `MENU_STRUCTURER_MODEL` | `GROQ_MODEL` | Modelo que transforma o texto do cardápio em pratos. |
 | `LLM_TIMEOUT_SECONDS` | `60` | Tempo máximo de cada chamada à Groq. |
 | `EMBEDDING_MODEL` | `intfloat/multilingual-e5-small` | Modelo de embedding do Hugging Face. |
-| `INDEXES_DIR` | `backend/data/indexes` | Onde ficam os índices FAISS de cada restaurante. |
+| `INDEXES_DIR` | `backend/data/indexes` | Onde ficam os índices FAISS de cada restaurante. No Docker, o compose fixa `/data/indexes`. |
 | `TESSERACT_LANG` | `por` | Idioma do OCR. |
 | `TESSERACT_PSM` | `3` | Modo de segmentação de página do Tesseract. |
 | `MENU_MAX_FILES` | `10` | Máximo de imagens por envio de cardápio. |
 | `MENU_MAX_FILE_MB` | `10` | Tamanho máximo de cada imagem, em MB. |
+| `BACKEND_HOST` | `127.0.0.1` | Só no Docker: endereço da máquina em que a porta é publicada. |
+| `BACKEND_PORT` | `8000` | Só no Docker: porta da máquina em que a API responde. |
 
 ## Rodando a API
 
