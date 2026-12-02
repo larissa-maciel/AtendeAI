@@ -1,0 +1,33 @@
+name: atendeai
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: atendeai-backend:local
+    env_file: .env
+    environment:
+      DATABASE_URL: sqlite:////data/db.sqlite3
+      INDEXES_DIR: /data/indexes
+      HF_HOME: /cache/huggingface
+    ports:
+      - "${BACKEND_HOST:-127.0.0.1}:${BACKEND_PORT:-8000}:8000"
+    volumes:
+      - data:/data
+      - hf_cache:/cache
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 180s
+    restart: unless-stopped
+
+volumes:
+  data:
+  hf_cache:

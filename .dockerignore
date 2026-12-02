@@ -1,0 +1,14 @@
+.env
+.env.*
+.git
+.gitignore
+.venv
+.pytest_cache
+**/__pycache__
+**/*.pyc
+openspec
+CLAUDE.md
+docker-compose.yml
+backend/tests
+backend/data/*.sqlite3
+backend/data/indexes
