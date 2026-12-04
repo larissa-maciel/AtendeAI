@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from sqlalchemy.exc import OperationalError
 
 from core.error_handlers import register_error_handlers
+from core.openapi import install_openapi_file_format
 from core.request_limits import limit_menu_upload_size
 from core.settings import settings
 from data.database import Base, engine
@@ -65,6 +66,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="AtendeAI", lifespan=lifespan)
 register_error_handlers(app)
+install_openapi_file_format(app)
 app.middleware("http")(limit_menu_upload_size)
 app.include_router(health_router)
 app.include_router(restaurant_router)
