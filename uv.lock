@@ -41,7 +41,7 @@ wheels = [
 
 [[package]]
 name = "atendeai"
-version = "0.3.0"
+version = "0.3.1"
 source = { virtual = "." }
 dependencies = [
     { name = "faiss-cpu" },
