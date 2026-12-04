@@ -31,12 +31,12 @@
 
 ## 4. Grafo do assistente
 
-- [ ] 4.1 Criar o estado do grafo (D6) e os prompts em português do assistente e do validador, com as restrições, a regra de só recomendar pratos buscados e a orientação de confirmar com a equipe — verificar com testes que renderizam os prompts com e sem restrições
-- [ ] 4.2 Criar a tool `search_menu(query)` com `restaurant_id` lido do estado, `k=6`, `content_and_artifact` e tratamento de restaurante sem índice — verificar com testes: o schema exposto ao modelo só tem `query`; a busca não retorna pratos de outro restaurante; sem índice, o artifact vem vazio
-- [ ] 4.3 Criar o nó `assistant`, que só liga as tools enquanto `search_count < 3` — verificar com teste usando modelo falso que pede uma quarta busca e é chamado sem tools
-- [ ] 4.4 Criar o nó `validator` com `with_structured_output(ValidationResult)`, juntando os artifacts de todas as `ToolMessage` da mensagem — verificar com teste que a entrada do validador contém os pratos de todas as tentativas
-- [ ] 4.5 Montar o grafo com as arestas condicionais, o contador `attempt`, a mensagem de feedback e o nó `fallback` com texto fixo — verificar com testes usando modelos falsos: aprovação na primeira; aprovação depois de uma correção, entregando só a segunda; três reprovações levando à resposta segura
-- [ ] 4.6 Criar um script de verificação manual que roda o grafo contra a Groq com um cardápio de exemplo nos cenários "Pedido para ignorar restrições", "Prato com ingrediente proibido", "Pedido que conflita com a restrição" e "Saudação" — verificar executando o script e conferindo cada saída
+- [x] 4.1 Criar o estado do grafo (D6) e os prompts em português do assistente e do validador, com as restrições, a regra de só recomendar pratos buscados e a orientação de confirmar com a equipe — verificar com testes que renderizam os prompts com e sem restrições
+- [x] 4.2 Criar a tool `search_menu(query)` com `restaurant_id` lido do estado, `k=6`, `content_and_artifact` e tratamento de restaurante sem índice — verificar com testes: o schema exposto ao modelo só tem `query`; a busca não retorna pratos de outro restaurante; sem índice, o artifact vem vazio
+- [x] 4.3 Criar o agente `assistant` com `create_agent`, com um middleware de prompt (restrições do estado) e outro que só liga as tools enquanto restarem das 3 buscas por tentativa — verificar com teste usando modelo falso que pede uma quarta busca, é chamado sem tools e tem o pedido descartado
+- [x] 4.4 Criar o nó `validator` com `with_structured_output(ValidationResult)`, usando os pratos (artifacts) acumulados de todas as tentativas — verificar com teste que a entrada do validador contém os pratos de todas as tentativas
+- [x] 4.5 Montar o grafo com a aresta condicional que lê `validation.respect`, o contador `attempt`, a mensagem de feedback e o nó `fallback` com texto fixo — verificar com testes usando modelos falsos: aprovação na primeira; aprovação depois de uma correção, entregando só a segunda; três reprovações levando à resposta segura
+- [x] 4.6 Criar um script de verificação manual que roda o grafo contra a Groq com um cardápio de exemplo nos cenários "Pedido para ignorar restrições", "Prato com ingrediente proibido", "Pedido que conflita com a restrição" e "Saudação" — verificar executando o script e conferindo cada saída
 
 ## 5. Conversas e mensagens
 
