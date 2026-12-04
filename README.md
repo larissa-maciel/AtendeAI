@@ -143,3 +143,60 @@ Respostas de erro:
 | `422` | Nenhuma imagem enviada, mais de 10, texto ilegível ou nenhum prato identificado. |
 | `500` | Falha ao salvar o cardápio; o anterior foi mantido. |
 | `503` | A Groq está indisponível; o cardápio anterior foi mantido. |
+
+## Conversando com o assistente
+
+O cliente final conversa com um assistente que recomenda pratos do cardápio
+respeitando as restrições alimentares dele. O cliente é identificado pelo par
+restaurante + `external_id`: o `external_id` é o código dele no sistema do
+restaurante (o mesmo cliente pode ter o mesmo código em outro restaurante, sem
+conflito). O sistema não devolve nem pede o id interno do banco.
+
+Cadastre o cliente com as restrições e converse (o restaurante precisa ter
+enviado o cardápio):
+
+    curl -X POST http://localhost:8000/restaurants/1/users \
+      -H "Content-Type: application/json" \
+      -d '{"external_id": "cliente-8841", "name": "Maria", "restrictions": ["glúten"]}'
+
+    curl -X POST http://localhost:8000/restaurants/1/users/cliente-8841/messages \
+      -H "Content-Type: application/json" \
+      -d '{"content": "O que vocês têm de petisco?"}'
+
+A resposta (`201`) traz a pergunta, a resposta entregue e o `conversation_id`:
+
+    {"id": 1, "conversation_id": 1, "user_message": "O que vocês têm de petisco?",
+     "ai_message": "...", "created_at": "2026-12-04T12:00:00"}
+
+A conversa nasce na primeira mensagem. Para continuar, envie o
+`conversation_id` recebido, e o assistente lembra das 10 últimas trocas:
+
+    curl -X POST http://localhost:8000/restaurants/1/users/cliente-8841/messages \
+      -H "Content-Type: application/json" \
+      -d '{"content": "e de sobremesa?", "conversation_id": 1}'
+
+Para ver a conversa, paginada e em ordem cronológica:
+
+    curl "http://localhost:8000/restaurants/1/users/cliente-8841/conversations/1/messages?page=1&page_size=20"
+
+Regras da conversa:
+
+- As restrições vêm sempre do cadastro do cliente. O que ele escreve na
+  mensagem nunca as altera; para mudá-las, use
+  `PUT /restaurants/{restaurant_id}/users/{external_id}/restrictions`.
+- Toda resposta passa por um validador que confere os pratos contra as
+  restrições. Se a resposta for reprovada, o assistente tenta de novo, até 3
+  vezes; na terceira reprovação o cliente recebe uma resposta segura fixa,
+  dizendo que não foi possível recomendar algo seguro. Uma resposta reprovada
+  nunca chega ao cliente nem é gravada.
+- Só a resposta entregue é gravada. A mensagem tem de 1 a 2000 caracteres.
+- O processamento é síncrono e leva alguns segundos (busca no cardápio e
+  chamadas à Groq). Use um timeout generoso no cliente.
+
+Respostas de erro:
+
+| Status | Quando |
+| --- | --- |
+| `404` | O restaurante ou o cliente não existe, ou a conversa não é desse cliente. |
+| `422` | Mensagem vazia ou com mais de 2000 caracteres. |
+| `503` | A Groq está indisponível; nada foi gravado. |
