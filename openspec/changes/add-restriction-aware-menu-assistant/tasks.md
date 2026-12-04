@@ -40,11 +40,11 @@
 
 ## 5. Conversas e mensagens
 
-- [ ] 5.1 Ajustar `Conversation` (`created_at`) e `Message` (sem `thread_id`, `created_at` no lugar de `create_at`), com repository para as 10 trocas mais recentes e listagem paginada em ordem cronológica — verificar com testes de repositório
-- [ ] 5.2 Reescrever o controller de mensagens conforme D10: resolve usuário e conversa, monta o estado, invoca o grafo e grava conversa e troca numa única transação; erro ou timeout do LLM vira `503` sem gravar nada — verificar com testes usando grafo falso para os cenários "Primeira mensagem", "Continuação da conversa", "Conversa de outro usuário", "Usuário inexistente" (grafo não chamado), "Conteúdo inválido" e "Provedor indisponível"
-- [ ] 5.3 Criar a rota `POST /restaurants/{restaurant_id}/users/{external_id}/messages` e a rota paginada `GET /restaurants/{restaurant_id}/users/{external_id}/conversations/{conversation_id}/messages` — verificar com testes dos cenários "Conversa com mensagens" e "Conversa de outro usuário" da listagem
-- [ ] 5.4 Remover as rotas `POST /conversations`, `GET /conversations/{conversation_id}/messages` e `POST /messages` antigas — verificar que nenhuma aparece em `/openapi.json`
-- [ ] 5.5 Documentar no `README.md` o fluxo de conversa: rota, identificação pelo `external_id`, histórico e resposta segura — verificar o exemplo de `curl` documentado contra a aplicação rodando
+- [x] 5.1 Ajustar `Conversation` (`created_at`) e `Message` (sem `thread_id`, `created_at` no lugar de `create_at`), com repository para as 10 trocas mais recentes e listagem paginada em ordem cronológica — verificar com testes de repositório
+- [x] 5.2 Reescrever o controller de mensagens conforme D10: resolve usuário e conversa, monta o estado, invoca o grafo e grava conversa e troca numa única transação; erro ou timeout do LLM vira `503` sem gravar nada — verificar com testes usando grafo falso para os cenários "Primeira mensagem", "Continuação da conversa", "Conversa de outro usuário", "Usuário inexistente" (grafo não chamado), "Conteúdo inválido" e "Provedor indisponível"
+- [x] 5.3 Criar a rota `POST /restaurants/{restaurant_id}/users/{external_id}/messages` e a rota paginada `GET /restaurants/{restaurant_id}/users/{external_id}/conversations/{conversation_id}/messages` — verificar com testes dos cenários "Conversa com mensagens" e "Conversa de outro usuário" da listagem
+- [x] 5.4 Remover as rotas `POST /conversations`, `GET /conversations/{conversation_id}/messages` e `POST /messages` antigas — verificar que nenhuma aparece em `/openapi.json`
+- [x] 5.5 Documentar no `README.md` o fluxo de conversa: rota, identificação pelo `external_id`, histórico e resposta segura — verificar o exemplo de `curl` documentado contra a aplicação rodando
 
 ## 6. Integração
 

@@ -7,6 +7,7 @@ MAX_RESTRICTION_LENGTH = 100
 
 DisplayName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 ExternalId = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)]
+MessageContent = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 
 
 def normalize_restrictions(values: list[str]) -> list[str]:

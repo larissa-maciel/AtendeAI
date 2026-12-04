@@ -1,22 +1,30 @@
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, String
-from sqlalchemy.sql import func
-from sqlalchemy.orm import relationship
+from typing import TYPE_CHECKING
+
+from sqlalchemy import ForeignKey, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from data.database import Base
+from models.mixins import TimestampMixin
+
+if TYPE_CHECKING:
+    from models.conversation import Conversation
 
 
-class Message(Base):
+class Message(TimestampMixin, Base):
+    """Uma troca da conversa: a mensagem do cliente e a resposta que ele recebeu.
+
+    Só a resposta entregue é gravada. Rascunhos reprovados e feedbacks da
+    validação existem apenas durante o processamento e nunca chegam aqui.
+    """
+
     __tablename__ = "messages"
 
-    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
-    thread_id = Column(String, nullable=False, index=True)
-    user_message = Column(String, nullable=False)
-    ai_message = Column(String, nullable=True)
-    create_at = Column(DateTime, server_default=func.now())
-
-    conversation_id = Column(Integer, ForeignKey("conversations.id"), nullable=False)
-
-    conversation = relationship(
-        "Conversation",
-        back_populates="messages"
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    conversation_id: Mapped[int] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"),
+        index=True,
     )
+    user_message: Mapped[str] = mapped_column(Text)
+    ai_message: Mapped[str] = mapped_column(Text)
+
+    conversation: Mapped["Conversation"] = relationship(back_populates="messages")
