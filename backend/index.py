@@ -13,10 +13,8 @@ from core.request_limits import limit_menu_upload_size
 from core.settings import settings
 from data.database import Base, engine
 from routes import (
-    conversation_router,
     health_router,
     menu_router,
-    message_router,
     restaurant_router,
     user_router,
 )
@@ -72,8 +70,6 @@ app.include_router(health_router)
 app.include_router(restaurant_router)
 app.include_router(user_router)
 app.include_router(menu_router)
-app.include_router(conversation_router)
-app.include_router(message_router)
 
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=8000)
