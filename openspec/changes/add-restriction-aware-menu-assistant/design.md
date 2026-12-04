@@ -145,29 +145,33 @@ backend/data/indexes/
  restaurant_id, restrictions, historico (10 trocas), mensagem atual
                |
                v
-      +------------------+    tool_calls     +--------------------+
- +--> |    assistant     | ----------------> |    search_menu     |
- |    | tools so enquanto| <---------------- |    (ToolNode)      |
- |    | search_count < 3 |    ToolMessage    +--------------------+
- |    +------------------+    + artifact
- |             | sem tool_calls
- |             v
- |    +------------------+
- |    |    validator     |
- |    +------------------+
- |       |            |
- | false |            | true
- | attempt < 3        v
- +-------+           END  (final_answer = rascunho aprovado)
-         |
-         +-- false e attempt = 3 --> fallback --> END  (final_answer = texto fixo)
+      +----------------------------------------------+
+ +--> |  assistant  (agente create_agent)             |
+ |    |   modelo <-> search_menu, ate 3 buscas        |
+ |    |   devolve: draft + dishes (artifacts)         |
+ |    +----------------------------------------------+
+ |                         |
+ |                         v
+ |                +------------------+
+ |                |    validator     |  grava validation (respect, feedback, violations)
+ |                +------------------+
+ |                   |            |
+ |   respect = false |            | respect = true
+ |   attempt < 3     |            v
+ +-------------------+           END  (final_answer = rascunho aprovado)
+                     |
+                     +-- respect = false e attempt = 3 --> fallback --> END  (final_answer = texto fixo)
 ```
 
-Estado (`TypedDict`): `messages` (histórico + mensagens do turno, com reducer `add_messages`), `restaurant_id`, `restrictions`, `attempt`, `search_count`, `validation`, `final_answer`.
+Estado do grafo (`TypedDict`): `messages` (só a conversa: histórico, pergunta e, após cada reprovação, o rascunho reprovado e o feedback; reducer `add_messages`), `restaurant_id`, `restrictions`, `attempt`, `draft`, `dishes` (pratos de todas as buscas, sem repetir), `validation` e `final_answer`.
 
-- **Limite de buscas:** o nó `assistant` só liga as tools ao modelo enquanto `search_count < 3`. Atingido o limite, o modelo é chamado sem tools e precisa responder.
-- **Limite de tentativas:** `attempt` conta respostas validadas. Reprovada e `attempt < 3`, o grafo volta ao `assistant` com o feedback e zera `search_count`. Na terceira reprovação, vai para `fallback`.
+- **O assistente é um agente do LangChain (`create_agent`)**, que já roda o laço modelo e tool. O estado do agente estende o `AgentState` com `restaurant_id` e `restrictions`. O prompt de sistema vem de um middleware que lê as restrições do estado a cada chamada. Um segundo middleware limita as buscas: enquanto houver orçamento, as tools ficam ligadas; esgotado, o modelo é chamado sem tools e qualquer pedido de busca, ou excesso dentro de uma mesma mensagem, é descartado.
+- **Cada tentativa é uma execução nova do agente**, que recebe só a conversa. Por isso o limite de 3 buscas vale por tentativa sem nenhum contador no estado: o middleware conta as `ToolMessage` da execução. Os pratos achados (artifacts) voltam para o estado do grafo, onde se acumulam entre as tentativas.
+- **A decisão de roteamento lê o `respect`.** O nó do validador guarda o veredito em `validation` (um `respect` verdadeiro com violações listadas é gravado como falso, o lado seguro) e a aresta condicional decide a partir de `validation.respect`: verdadeiro termina; falso volta ao assistente enquanto `attempt < 3`; senão vai para `fallback`.
+- **Limite de tentativas:** `attempt` conta respostas validadas. Reprovada e `attempt < 3`, o rascunho e o feedback entram em `messages` e o assistente roda de novo. Na terceira reprovação, vai para `fallback`.
+- **Buscas em paralelo:** o modelo pode pedir várias buscas numa mensagem e o LangGraph as executa em threads; a leitura do SQL dentro da tool é serializada, porque a sessão do SQLAlchemy não é segura entre threads.
 - **Alternativa considerada: busca fixa antes do assistente.** Rejeitada porque usa a mensagem crua como consulta: perguntas de continuação ("e esse tem cebola?") viram consultas sem sentido, e um pedido que conflita com a restrição ("quero massa" sendo "sem glúten") recupera só pratos incompatíveis, deixando o ciclo de correção sem alternativa e empurrando quase tudo para o fallback.
+- **Alternativa considerada: montar o laço modelo e tool à mão, com `bind_tools` e `ToolNode`.** Rejeitada: o `create_agent` já entrega o laço, a injeção do estado nas tools e os pontos de extensão (prompt e limite) por middleware, com menos código para manter.
 
 ### D7. Tool `search_menu`
 
