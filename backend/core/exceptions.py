@@ -9,6 +9,18 @@ class AppError(Exception):
         self.message = message
 
 
+class UnauthorizedError(AppError):
+    """A requisição não traz uma credencial válida: chave, token ou sessão ausente, errada ou expirada."""
+
+    status_code = 401
+
+
+class ForbiddenError(AppError):
+    """A credencial é válida, mas não permite esta operação ou esta origem."""
+
+    status_code = 403
+
+
 class NotFoundError(AppError):
     """Recurso inexistente, ou que pertence a outro restaurante."""
 

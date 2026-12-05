@@ -1,10 +1,13 @@
-from fastapi import APIRouter, UploadFile, status
+from fastapi import APIRouter, Depends, UploadFile, status
 
 from controllers.menu import MenuController
+from core.admin_auth import require_admin_key
 from routes.dependencies import DbSession, IngestionServiceDep, PageQuery, RestaurantDep
 from schemas import DishResponse, Page
 
-router = APIRouter(prefix="/restaurants/{restaurant_id}/menu", tags=["menu"])
+router = APIRouter(
+    prefix="/restaurants/{restaurant_id}/menu", tags=["menu"], dependencies=[Depends(require_admin_key)]
+)
 
 
 @router.post("", response_model=list[DishResponse], status_code=status.HTTP_201_CREATED)

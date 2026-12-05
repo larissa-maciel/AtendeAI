@@ -9,8 +9,16 @@ as restrições alimentares cadastradas para o cliente.
 O caminho mais curto: só o Docker precisa estar instalado. O Tesseract com
 português, o PyTorch só CPU e o restante das dependências já vêm na imagem.
 
-    cp .env.example .env      # preencha GROQ_API_KEY
+    cp .env.example .env      # preencha GROQ_API_KEY, ADMIN_API_KEY e WIDGET_SESSION_SECRET
     docker compose up -d --wait
+
+`ADMIN_API_KEY` e `WIDGET_SESSION_SECRET` são segredos seus, com pelo menos 32
+caracteres e diferentes entre si. Gere cada um com:
+
+    python3 -c "import secrets; print(secrets.token_urlsafe(32))"
+
+Sem eles (ou com menos de 32 caracteres), a API não sobe: o erro cita a
+variável que falta, sem mostrar o valor.
 
 A API responde em <http://localhost:8000/docs> e `GET /health` devolve
 `{"status": "ok"}` quando ela está pronta.
@@ -29,8 +37,9 @@ A API responde em <http://localhost:8000/docs> e `GET /health` devolve
   assistente; veja [Lendo a trilha de uma resposta](#lendo-a-trilha-de-uma-resposta).
 - **Porta e endereço:** `BACKEND_PORT` (padrão `8000`) e `BACKEND_HOST` (padrão
   `127.0.0.1`), no `.env`. Por padrão a porta só aceita conexões da própria
-  máquina, porque a API ainda não tem autenticação: **não mude `BACKEND_HOST`
-  para `0.0.0.0`** sem colocar algo na frente que controle o acesso.
+  máquina. A chave de administração protege as rotas do restaurante, mas não há
+  HTTPS nem limite de requisições: **não mude `BACKEND_HOST` para `0.0.0.0`**
+  sem colocar algo na frente que cuide disso.
 - **Um único processo servidor.** O SQLite e o índice em disco não foram feitos
   para várias réplicas; escalar exige antes trocar o banco.
 
@@ -49,7 +58,9 @@ A API responde em <http://localhost:8000/docs> e `GET /health` devolve
     cp .env.example .env
     uv sync
 
-Preencha `GROQ_API_KEY` no `.env` com a sua chave da Groq. O `uv sync` instala
+Preencha `GROQ_API_KEY` no `.env` com a sua chave da Groq, e `ADMIN_API_KEY` e
+`WIDGET_SESSION_SECRET` com valores gerados como mostrado em
+[Rodando com Docker](#rodando-com-docker). O `uv sync` instala
 o PyTorch só CPU, a partir do índice oficial do PyTorch, para não baixar os
 vários GB da versão com CUDA. Na primeira subida da API, o modelo de embedding
 é baixado do Hugging Face (cerca de 470 MB).
@@ -59,6 +70,8 @@ vários GB da versão com CUDA. Na primeira subida da API, o modelo de embedding
 | Variável | Padrão | Para que serve |
 | --- | --- | --- |
 | `GROQ_API_KEY` | — | Chave da API da Groq (obrigatória). `GROK_API_KEY` também é aceita. |
+| `ADMIN_API_KEY` | — | Chave de administração (obrigatória, mínimo de 32 caracteres), exigida no header `X-API-Key` das rotas de `/restaurants`. |
+| `WIDGET_SESSION_SECRET` | — | Segredo que assina as sessões do widget (obrigatório, mínimo de 32 caracteres). |
 | `GROQ_MODEL` | `openai/gpt-oss-20b` | Modelo usado por todos os papéis que não têm modelo próprio. |
 | `ASSISTANT_MODEL` | `GROQ_MODEL` | Modelo do assistente que conversa com o cliente. |
 | `VALIDATOR_MODEL` | `GROQ_MODEL` | Modelo do validador das restrições. |
@@ -97,15 +110,25 @@ teste usa um banco SQLite próprio em memória.
 
 O restaurante envia as fotos do cardápio e o sistema lê o texto (OCR), separa os
 pratos com um modelo de linguagem e deixa o cardápio pronto para o assistente
-consultar. Não há autenticação ainda: **não exponha a API publicamente**.
+consultar.
+
+Todas as rotas de `/restaurants` exigem a chave de administração no header
+`X-API-Key`; sem ela, ou com outra, a resposta é `401`. **Incompatível** com as
+versões anteriores: quem chamava a API sem chave precisa passar a enviá-la. Nos
+exemplos, a chave vem da variável de shell `ADMIN_API_KEY`, com o mesmo valor
+do `.env`:
+
+    export ADMIN_API_KEY=...   # o mesmo valor do .env
 
 Cadastre o restaurante e envie as fotos (de 1 a 10, na ordem das páginas):
 
     curl -X POST http://localhost:8000/restaurants \
+      -H "X-API-Key: $ADMIN_API_KEY" \
       -H "Content-Type: application/json" \
       -d '{"name": "Cantina da Praça"}'
 
     curl -X POST http://localhost:8000/restaurants/1/menu \
+      -H "X-API-Key: $ADMIN_API_KEY" \
       -F "images=@cardapio-pagina-1.jpg" \
       -F "images=@cardapio-pagina-2.jpg"
 
@@ -120,7 +143,7 @@ restaurante conferir:
 
 Para ver o cardápio atual, paginado (`page` a partir de 1, `page_size` até 100):
 
-    curl "http://localhost:8000/restaurants/1/menu/dishes?page=1&page_size=20"
+    curl -H "X-API-Key: $ADMIN_API_KEY" "http://localhost:8000/restaurants/1/menu/dishes?page=1&page_size=20"
 
 Regras do envio:
 
@@ -159,10 +182,12 @@ Cadastre o cliente com as restrições e converse (o restaurante precisa ter
 enviado o cardápio):
 
     curl -X POST http://localhost:8000/restaurants/1/users \
+      -H "X-API-Key: $ADMIN_API_KEY" \
       -H "Content-Type: application/json" \
       -d '{"external_id": "cliente-8841", "name": "Maria", "restrictions": ["glúten"]}'
 
     curl -X POST http://localhost:8000/restaurants/1/users/cliente-8841/messages \
+      -H "X-API-Key: $ADMIN_API_KEY" \
       -H "Content-Type: application/json" \
       -d '{"content": "O que vocês têm de petisco?"}'
 
@@ -175,12 +200,13 @@ A conversa nasce na primeira mensagem. Para continuar, envie o
 `conversation_id` recebido, e o assistente lembra das 10 últimas trocas:
 
     curl -X POST http://localhost:8000/restaurants/1/users/cliente-8841/messages \
+      -H "X-API-Key: $ADMIN_API_KEY" \
       -H "Content-Type: application/json" \
       -d '{"content": "e de sobremesa?", "conversation_id": 1}'
 
 Para ver a conversa, paginada e em ordem cronológica:
 
-    curl "http://localhost:8000/restaurants/1/users/cliente-8841/conversations/1/messages?page=1&page_size=20"
+    curl -H "X-API-Key: $ADMIN_API_KEY" "http://localhost:8000/restaurants/1/users/cliente-8841/conversations/1/messages?page=1&page_size=20"
 
 Regras da conversa:
 

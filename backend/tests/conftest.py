@@ -9,14 +9,21 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 
+TEST_ADMIN_API_KEY = "chave-de-administracao-dos-testes-0123456789"
+TEST_WIDGET_SESSION_SECRET = "segredo-das-sessoes-do-widget-dos-testes-0123456789"
+
+
 def pytest_configure(config: pytest.Config) -> None:
-    """Garante uma chave da Groq fictícia para que as configurações carreguem sem `.env`.
+    """Garante chaves e segredos fictícios para que as configurações carreguem sem `.env`.
 
     Os testes nunca chamam a Groq de verdade: LLM, embeddings e OCR são
-    substituídos por versões falsas.
+    substituídos por versões falsas. A chave de administração e o segredo das
+    sessões são fixos, para os testes poderem usá-los nas requisições.
     """
     if not (os.environ.get("GROQ_API_KEY") or os.environ.get("GROK_API_KEY")):
         os.environ["GROQ_API_KEY"] = "test-key"
+    os.environ["ADMIN_API_KEY"] = TEST_ADMIN_API_KEY
+    os.environ["WIDGET_SESSION_SECRET"] = TEST_WIDGET_SESSION_SECRET
 
 
 @pytest.fixture
@@ -76,7 +83,13 @@ def app(session_factory: sessionmaker[Session]):
 
 @pytest.fixture
 def client(app) -> TestClient:
-    """Cliente HTTP de teste da aplicação."""
+    """Cliente HTTP de teste da aplicação, com a chave de administração em toda requisição."""
+    return TestClient(app, headers={"X-API-Key": TEST_ADMIN_API_KEY})
+
+
+@pytest.fixture
+def anonymous_client(app) -> TestClient:
+    """Cliente HTTP de teste sem nenhum header, para as rotas abertas e as recusas por falta de chave."""
     return TestClient(app)
 
 

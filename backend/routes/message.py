@@ -1,10 +1,15 @@
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Depends, status
 
 from controllers.message import MessageController
+from core.admin_auth import require_admin_key
 from routes.dependencies import AssistantGraphDep, ConversationDep, DbSession, PageQuery, UserDep
 from schemas import MessageCreateRequest, MessageResponse, Page
 
-router = APIRouter(prefix="/restaurants/{restaurant_id}/users/{external_id}", tags=["messages"])
+router = APIRouter(
+    prefix="/restaurants/{restaurant_id}/users/{external_id}",
+    tags=["messages"],
+    dependencies=[Depends(require_admin_key)],
+)
 
 
 @router.post("/messages", response_model=MessageResponse, status_code=status.HTTP_201_CREATED)
