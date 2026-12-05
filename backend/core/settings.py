@@ -9,9 +9,10 @@ BASE_DIR = Path(__file__).parent.parent.parent
 class Settings(BaseSettings):
     """Configuração da aplicação, lida das variáveis de ambiente e do `.env` da raiz.
 
-    Cada papel de LLM (assistente, validador e estruturação do cardápio) tem o
-    próprio modelo e herda `groq_model` quando ele não é definido. Assim dá para
-    trocar só o assistente por um modelo maior sem mexer nos outros papéis.
+    Cada papel de LLM (assistente, validador, estruturação do cardápio e extrator do
+    estudo do validador) tem o próprio modelo e herda `groq_model` quando ele não
+    é definido. Assim dá para trocar só o assistente por um modelo maior sem
+    mexer nos outros papéis. O extrator só é usado pelo estudo manual do validador.
     """
 
     model_config = SettingsConfigDict(
@@ -28,6 +29,7 @@ class Settings(BaseSettings):
     assistant_model: str = ""
     validator_model: str = ""
     menu_structurer_model: str = ""
+    extractor_model: str = ""
     llm_timeout_seconds: float = Field(default=60.0, gt=0)
 
     embedding_model: str = "intfloat/multilingual-e5-small"
@@ -45,6 +47,7 @@ class Settings(BaseSettings):
         self.assistant_model = self.assistant_model or self.groq_model
         self.validator_model = self.validator_model or self.groq_model
         self.menu_structurer_model = self.menu_structurer_model or self.groq_model
+        self.extractor_model = self.extractor_model or self.groq_model
         return self
 
     @property

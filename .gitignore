@@ -20,3 +20,4 @@ CLAUDE.md
 # Local data: personal data of end users and generated FAISS indexes
 backend/data/*.sqlite3
 backend/data/indexes/
+backend/data/evaluations/
