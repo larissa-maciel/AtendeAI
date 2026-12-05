@@ -8,7 +8,7 @@ from langchain_core.runnables import RunnableLambda
 
 from core.exceptions import LLMUnavailableError
 from schemas import DishResponse
-from services.graph.agents import ValidatorAgent
+from services.graph.agents import ValidatorAgent, Verdict
 from services.graph.agents.validator import UNCONCLUSIVE_FEEDBACK
 from services.graph.schemas import ValidationResult
 
@@ -51,7 +51,7 @@ def test_verdict_from_the_model_is_returned_as_is() -> None:
 
     result = ValidatorAgent(RunnableLambda(lambda messages: verdict)).validate("x", [], [])
 
-    assert result == verdict
+    assert result == Verdict(verdict, conclusive=True)
 
 
 def test_malformed_output_rejects_the_draft() -> None:
@@ -63,15 +63,17 @@ def test_malformed_output_rejects_the_draft() -> None:
 
     result = ValidatorAgent(RunnableLambda(malformed)).validate("x", [], [])
 
-    assert result.respect is False
-    assert result.feedback == UNCONCLUSIVE_FEEDBACK
+    assert result.result.respect is False
+    assert result.result.feedback == UNCONCLUSIVE_FEEDBACK
+    assert result.conclusive is False
 
 
 def test_empty_output_rejects_the_draft() -> None:
     """Resposta vazia do modelo também reprova o rascunho."""
     result = ValidatorAgent(RunnableLambda(lambda messages: None)).validate("x", [], [])
 
-    assert result.respect is False
+    assert result.result.respect is False
+    assert result.conclusive is False
 
 
 def test_provider_failure_becomes_llm_unavailable() -> None:

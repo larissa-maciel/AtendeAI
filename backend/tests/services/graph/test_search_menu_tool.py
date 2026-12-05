@@ -1,3 +1,4 @@
+import logging
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -8,6 +9,7 @@ from langchain_core.messages import ToolMessage
 from services.graph.tools import build_search_menu_tool
 from services.graph.tools import search_menu as search_module
 from services.graph.tools.search_menu import EMPTY_QUERY_TEXT, MENU_UNAVAILABLE_TEXT, NO_RESULTS_TEXT
+from services.graph.utils.run_log import EVENT_ATTRIBUTE, GraphEvent
 from tests.services.graph.conftest import MenuEnvironment
 
 
@@ -119,3 +121,51 @@ def test_parallel_searches_do_not_share_the_session_at_the_same_time(
         list(pool.map(tool.invoke, calls))
 
     assert peak == 1
+
+
+def search_events(records: list[logging.LogRecord]) -> list[GraphEvent]:
+    """Eventos de busca registrados na trilha."""
+    return [getattr(record, EVENT_ATTRIBUTE) for record in records if record.msg == "search"]
+
+
+def test_successful_search_is_logged_with_query_and_dishes(
+    menu_env: MenuEnvironment, graph_records: list[logging.LogRecord]
+) -> None:
+    message = run_search(menu_env, menu_env.first, "  risoto com cogumelos  ")
+
+    (event,) = search_events(graph_records)
+    assert (event.fields["status"], event.fields["query"]) == ("ok", "risoto com cogumelos")
+    assert event.fields["results"] == len(message.artifact)
+    assert event.blocks == tuple(f"#{dish.id} {dish.name}" for dish in message.artifact)
+    assert event.fields["seconds"] >= 0
+
+
+def test_search_without_dishes_is_logged_as_no_results(
+    menu_env: MenuEnvironment, graph_records: list[logging.LogRecord]
+) -> None:
+    from repositories import DishRepository
+
+    DishRepository.replace_for_restaurant(menu_env.db, menu_env.first, [])
+    menu_env.db.commit()
+    run_search(menu_env, menu_env.first, "risoto")
+
+    (event,) = search_events(graph_records)
+    assert (event.fields["status"], event.fields["results"], event.blocks) == ("no_results", 0, ())
+
+
+def test_search_in_a_restaurant_without_menu_is_logged_as_unavailable(
+    menu_env: MenuEnvironment, graph_records: list[logging.LogRecord]
+) -> None:
+    run_search(menu_env, menu_env.empty, "risoto")
+
+    (event,) = search_events(graph_records)
+    assert event.fields["status"] == "menu_unavailable"
+
+
+def test_blank_query_is_logged_as_empty_query(
+    menu_env: MenuEnvironment, graph_records: list[logging.LogRecord]
+) -> None:
+    run_search(menu_env, menu_env.first, "   ")
+
+    (event,) = search_events(graph_records)
+    assert (event.fields["status"], event.fields["query"]) == ("empty_query", "")
