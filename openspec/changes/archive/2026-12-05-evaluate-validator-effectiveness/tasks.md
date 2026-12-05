@@ -27,9 +27,9 @@
 
 ## 6. Piloto e rodada completa
 
-- [ ] 6.1 Rodar o piloto (cerca de 10 execuções por cardápio) com a Groq de verdade e conferir à mão 20 respostas contra os fatos que o extrator devolveu — verificar que a concordância fecha, ou ajustar o prompt do extrator e repetir; registrar a taxa de erro do rascunho da primeira tentativa
-- [ ] 6.2 Escolher o tamanho da rodada completa a partir da taxa medida no piloto (meta: ao menos seis execuções discordantes esperadas) e rodar os dois cardápios — verificar que o relatório sai sem falhas de provedor que invalidem as taxas
-- [ ] 6.3 Registrar o resultado no `CLAUDE.md` (seção de medições) e comentar na issue #9 se o cardápio sem ingredientes mostrou o problema — verificar que o texto traz o modelo, o esforço de raciocínio, o número de execuções e a conclusão (efeito, ausência de efeito ou inconclusivo)
+- [x] 6.1 Rodar o piloto (cerca de 10 execuções por cardápio) com a Groq de verdade e conferir à mão 20 respostas contra os fatos que o extrator devolveu — verificar que a concordância fecha, ou ajustar o prompt do extrator e repetir; registrar a taxa de erro do rascunho da primeira tentativa. Conferência manual feita pelo usuário do projeto, sem registro do número de respostas conferidas
+- [ ] 6.2 Escolher o tamanho da rodada completa a partir da taxa medida no piloto (meta: ao menos seis execuções discordantes esperadas) e rodar os dois cardápios — verificar que o relatório sai sem falhas de provedor que invalidem as taxas. Dispensada por decisão do usuário
+- [ ] 6.3 Registrar o resultado no `CLAUDE.md` (seção de medições) e comentar na issue #9 se o cardápio sem ingredientes mostrou o problema — verificar que o texto traz o modelo, o esforço de raciocínio, o número de execuções e a conclusão (efeito, ausência de efeito ou inconclusivo). Dispensada por decisão do usuário
 
 ## Workflow follow-up
 
