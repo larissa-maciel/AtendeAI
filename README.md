@@ -24,7 +24,9 @@ A API responde em <http://localhost:8000/docs> e `GET /health` devolve
   continuam lá na próxima subida. **`docker compose down -v` apaga os volumes**:
   os dados somem e o modelo é baixado de novo.
 - **Reconstruir após mudar o código:** `docker compose up -d --build --wait`.
-- **Logs:** `docker compose logs -f backend`.
+- **Logs:** `docker compose logs -f backend`. O log do container é rotacionado
+  (até 3 arquivos de 10 MB), porque traz o conteúdo das respostas do
+  assistente; veja [Lendo a trilha de uma resposta](#lendo-a-trilha-de-uma-resposta).
 - **Porta e endereço:** `BACKEND_PORT` (padrão `8000`) e `BACKEND_HOST` (padrão
   `127.0.0.1`), no `.env`. Por padrão a porta só aceita conexões da própria
   máquina, porque a API ainda não tem autenticação: **não mude `BACKEND_HOST`
@@ -68,6 +70,7 @@ vários GB da versão com CUDA. Na primeira subida da API, o modelo de embedding
 | `TESSERACT_PSM` | `3` | Modo de segmentação de página do Tesseract. |
 | `MENU_MAX_FILES` | `10` | Máximo de imagens por envio de cardápio. |
 | `MENU_MAX_FILE_MB` | `10` | Tamanho máximo de cada imagem, em MB. |
+| `LOG_LEVEL` | `INFO` | Nível do log (`DEBUG`, `INFO`, `WARNING`, `ERROR` ou `CRITICAL`). A partir de `WARNING`, a trilha do assistente some, menos as falhas. |
 | `BACKEND_HOST` | `127.0.0.1` | Só no Docker: endereço da máquina em que a porta é publicada. |
 | `BACKEND_PORT` | `8000` | Só no Docker: porta da máquina em que a API responde. |
 
@@ -200,6 +203,73 @@ Respostas de erro:
 | `404` | O restaurante ou o cliente não existe, ou a conversa não é desse cliente. |
 | `422` | Mensagem vazia ou com mais de 2000 caracteres. |
 | `503` | A Groq está indisponível; nada foi gravado. |
+
+## Lendo a trilha de uma resposta
+
+Cada mensagem processada pelo assistente deixa no log uma trilha: qual agente
+trabalhou em cada tentativa, o que ele escreveu, o que o validador decidiu e
+quantas vezes a resposta voltou para correção. Uma resposta reprovada uma vez
+fica assim:
+
+    22:15:28 11ac6da3 ==> run started 2026-12-05  restaurant 1, user 1, history 0, restrictions 1
+    22:15:28 11ac6da3 --- attempt 1: assistant
+    22:15:29 11ac6da3     search "sobremesa" -> 6 dishes (0.08s)
+    22:15:29 11ac6da3       | #11 Pudim
+    22:15:29 11ac6da3       | #12 Frutas da estação
+    22:15:29 11ac6da3       | ...
+    22:15:30 11ac6da3     draft (1.78s, 1 search, 2 model calls)
+    22:15:30 11ac6da3       | Temos **Frutas da estação**, sem lactose.
+    22:15:30 11ac6da3       | Se quiser algo mais doce, temos Pudim e Brigadeiro de colher...
+    22:15:30 11ac6da3 --- attempt 1: validator
+    22:15:31 11ac6da3     REJECTED (1.53s, 2 violations)
+    22:15:31 11ac6da3       | violation: Recomendação de Pudim, que tradicionalmente contém lactose...
+    22:15:31 11ac6da3       | feedback: Remova as recomendações de Pudim e Brigadeiro de colher...
+    22:15:31 11ac6da3     <- back to assistant (return 1)
+    22:15:31 11ac6da3 --- attempt 2: assistant
+    ...
+    22:15:32 11ac6da3 --- attempt 2: validator
+    22:15:33 11ac6da3     APPROVED (0.61s, 0 violations)
+    22:15:33 11ac6da3 <== run finished  APPROVED on attempt 2, 1 return, 4.96s (conversation 1, message 1)
+
+Como ler:
+
+- **Prefixo:** toda linha começa com a hora e o identificador da execução
+  (`11ac6da3`). No container a hora é UTC; `docker compose logs -t` mostra a
+  data e a hora completas.
+- **`==>` e `<==`** abrem e fecham a execução. A abertura traz os ids internos
+  do restaurante e do cliente; o fechamento traz o resultado (`APPROVED` ou
+  `FALLBACK`, quando a resposta segura foi entregue), as tentativas, os
+  retornos ao assistente, o tempo total e os ids da conversa e da mensagem
+  gravadas.
+- **`---`** mostra o agente que começou a trabalhar (`assistant`, `validator`
+  ou `fallback`) e a tentativa.
+- **Recuadas,** as linhas do que aconteceu na tentativa: cada busca no
+  cardápio, o rascunho, o veredito do validador (`APPROVED`, `REJECTED` ou
+  `INCONCLUSIVE`, quando a saída do modelo veio fora do formato), `<-` para a
+  volta ao assistente e `->` para a ida à resposta segura.
+- **`|`** marca o conteúdo: pratos encontrados, rascunho, violações e feedback,
+  com as quebras de linha originais. Textos acima de 2000 caracteres são
+  cortados com `...[truncated from N chars]`.
+- **`!!!`** marca uma falha da Groq, com o agente, a tentativa, o tipo do erro e
+  o status HTTP. Nesse caso não há linha de fechamento, e o cliente recebe `503`.
+
+Para seguir uma resposta, ache o fechamento que traz o `message` da troca, pegue
+o identificador do começo da linha e filtre por ele. Com várias conversas ao
+mesmo tempo, as trilhas se intercalam, e o filtro separa uma só:
+
+    docker compose logs --no-log-prefix backend | grep "<== run finished"
+    docker compose logs --no-log-prefix backend | grep " 11ac6da3 "
+
+O que entra e o que nunca entra:
+
+- **Entra:** o texto de cada rascunho, as violações e o feedback do validador,
+  as consultas da busca e os pratos encontrados. Os rascunhos podem citar as
+  restrições do cliente, que são dado de saúde: os logs têm o mesmo cuidado do
+  banco e não devem ser enviados a serviços externos.
+- **Nunca entra:** o nome do cliente, o `external_id`, o texto da mensagem
+  escrita por ele, a lista de restrições (só a quantidade), chaves e a mensagem
+  de erro da Groq (só o tipo e o status). Cliente, conversa e mensagem aparecem
+  só pelos ids internos.
 
 ## Medindo o efeito do validador
 
