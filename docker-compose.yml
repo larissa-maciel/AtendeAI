@@ -27,6 +27,11 @@ services:
       retries: 3
       start_period: 180s
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
 
 volumes:
   data:
