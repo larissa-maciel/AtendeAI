@@ -1,3 +1,4 @@
+import logging
 import os
 from collections.abc import Iterator
 
@@ -77,3 +78,35 @@ def app(session_factory: sessionmaker[Session]):
 def client(app) -> TestClient:
     """Cliente HTTP de teste da aplicação."""
     return TestClient(app)
+
+
+class RecordCollector(logging.Handler):
+    """Handler de teste que guarda os registros recebidos, sem formatá-los."""
+
+    def __init__(self) -> None:
+        """Começa com a lista de registros vazia."""
+        super().__init__()
+        self.records: list[logging.LogRecord] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        """Guarda o registro."""
+        self.records.append(record)
+
+
+@pytest.fixture
+def graph_records() -> Iterator[list[logging.LogRecord]]:
+    """Captura os registros do logger do grafo no nível `INFO`.
+
+    O `caplog` fica no logger raiz, e o logger do grafo não propaga para ele
+    quando a aplicação liga a trilha: por isso o coletor é ligado direto nele.
+    """
+    from services.graph.utils.run_log import GRAPH_LOGGER_NAME
+
+    logger = logging.getLogger(GRAPH_LOGGER_NAME)
+    collector = RecordCollector()
+    previous_level = logger.level
+    logger.addHandler(collector)
+    logger.setLevel(logging.INFO)
+    yield collector.records
+    logger.removeHandler(collector)
+    logger.setLevel(previous_level)

@@ -1,3 +1,5 @@
+import time
+
 from langchain_core.runnables import Runnable
 from sqlalchemy.orm import Session
 
@@ -6,6 +8,7 @@ from models import Conversation, Message, User
 from repositories import ConversationRepository, MessageRepository
 from schemas import MessageCreateRequest, MessageResponse, Page, PageParams
 from services.graph.state import GraphState, build_initial_state
+from services.graph.utils.run_log import graph_run, log_event, log_run_finished
 
 HISTORY_EXCHANGES = 10
 CONVERSATION_NOT_FOUND_MESSAGE = "Conversa não encontrada."
@@ -29,25 +32,40 @@ class MessageController:
         sobe como `503` e a conversa não ganha uma troca pela metade. A conversa
         nova, quando é o caso, e a troca entram na mesma transação, e só a
         resposta entregue é gravada.
+
+        A execução inteira fica dentro do contexto de log do grafo: toda linha
+        da trilha leva o mesmo identificador, e o fechamento só é registrado
+        depois da gravação, com os ids da conversa e da mensagem.
         """
         conversation = MessageController.resolve_conversation(user, request.conversation_id, db)
         history = MessageController.load_history(conversation, db)
         state = build_initial_state(user.restaurant_id, user.restrictions, history, request.content)
-        final_answer = graph.invoke(state)["final_answer"]
-        if not final_answer:
-            raise RuntimeError("O grafo terminou sem uma resposta para entregar.")
-        if conversation is None:
-            conversation = ConversationRepository.add(db, Conversation(user_id=user.id))
-        message = MessageRepository.add(
-            db,
-            Message(
-                conversation_id=conversation.id,
-                user_message=request.content,
-                ai_message=final_answer,
-            ),
-        )
-        db.commit()
-        db.refresh(message)
+        with graph_run(user.restaurant_id, user.id):
+            started = time.perf_counter()
+            log_event(
+                "run_started",
+                restaurant=user.restaurant_id,
+                user=user.id,
+                history=len(history),
+                restrictions=len(user.restrictions),
+            )
+            final_state = graph.invoke(state)
+            final_answer = final_state["final_answer"]
+            if not final_answer:
+                raise RuntimeError("O grafo terminou sem uma resposta para entregar.")
+            if conversation is None:
+                conversation = ConversationRepository.add(db, Conversation(user_id=user.id))
+            message = MessageRepository.add(
+                db,
+                Message(
+                    conversation_id=conversation.id,
+                    user_message=request.content,
+                    ai_message=final_answer,
+                ),
+            )
+            db.commit()
+            db.refresh(message)
+            log_run_finished(final_state, time.perf_counter() - started, conversation.id, message.id)
         return MessageResponse.model_validate(message)
 
     @staticmethod

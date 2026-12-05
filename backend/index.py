@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from sqlalchemy.exc import OperationalError
 
 from core.error_handlers import register_error_handlers
+from core.logging import configure_logging
 from core.openapi import install_openapi_file_format
 from core.request_limits import limit_menu_upload_size
 from core.settings import settings
@@ -19,8 +20,11 @@ from routes import (
     restaurant_router,
     user_router,
 )
+from services.graph.utils.run_trail import attach_run_trail_handler
 from services.ingestion.rag import DishIndexStore, build_embeddings
 
+configure_logging(settings.log_level)
+attach_run_trail_handler()
 logger = logging.getLogger(__name__)
 
 

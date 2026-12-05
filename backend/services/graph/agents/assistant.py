@@ -14,10 +14,12 @@ from services.graph.state import AssistantState
 
 @dataclass(frozen=True)
 class AssistantTurn:
-    """O que uma tentativa do assistente produziu: o rascunho e os pratos que as buscas retornaram."""
+    """O que uma tentativa do assistente produziu: o rascunho, os pratos que as buscas retornaram e quantas buscas e chamadas ao modelo ela fez."""
 
     draft: str
     dishes: list[DishResponse] = field(default_factory=list)
+    searches: int = 0
+    model_calls: int = 0
 
 
 def extract_draft(messages: Sequence[AnyMessage]) -> str:
@@ -80,4 +82,9 @@ class AssistantAgent:
                 }
             )
         produced = result["messages"][len(messages) :]
-        return AssistantTurn(draft=extract_draft(produced), dishes=extract_dishes(produced))
+        return AssistantTurn(
+            draft=extract_draft(produced),
+            dishes=extract_dishes(produced),
+            searches=sum(isinstance(message, ToolMessage) for message in produced),
+            model_calls=sum(isinstance(message, AIMessage) for message in produced),
+        )

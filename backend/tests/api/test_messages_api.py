@@ -1,3 +1,4 @@
+import logging
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -10,6 +11,8 @@ from sqlalchemy.orm import Session, sessionmaker
 from core.exceptions import LLMUnavailableError
 from models import Conversation, Message
 from routes.dependencies import get_assistant_graph
+from services.graph.schemas import ValidationResult
+from services.graph.utils.run_log import EVENT_ATTRIBUTE, RUN_ID_ATTRIBUTE
 
 
 @dataclass
@@ -21,11 +24,17 @@ class FakeGraph:
     states: list[dict[str, Any]] = field(default_factory=list)
 
     def invoke(self, state: dict[str, Any]) -> dict[str, Any]:
-        """Registra o estado; devolve o estado final com rascunhos que não podem ser gravados."""
+        """Registra o estado; devolve o estado final, aprovado na segunda tentativa, com um rascunho que não pode ser gravado."""
         self.states.append(state)
         if self.error is not None:
             raise self.error
-        return {**state, "draft": "rascunho reprovado", "final_answer": self.answer}
+        return {
+            **state,
+            "draft": "rascunho reprovado",
+            "final_answer": self.answer,
+            "validation": ValidationResult(respect=True),
+            "attempt": 2,
+        }
 
 
 @pytest.fixture
@@ -313,3 +322,63 @@ def test_list_messages_rejects_oversized_page(
     )
 
     assert response.status_code == 422
+
+
+def logged_events(records: list[logging.LogRecord]) -> list[tuple[str, str, dict[str, object]]]:
+    """Eventos registrados pelo grafo: o identificador da execução, o nome e os campos."""
+    return [
+        (getattr(record, RUN_ID_ATTRIBUTE), getattr(record, EVENT_ATTRIBUTE).name, dict(getattr(record, EVENT_ATTRIBUTE).fields))
+        for record in records
+    ]
+
+
+def test_run_is_logged_from_start_to_the_saved_message(
+    client: TestClient,
+    graph: FakeGraph,
+    restaurant_id: int,
+    user: str,
+    graph_records: list[logging.LogRecord],
+) -> None:
+    """A execução abre com os ids internos e fecha com os ids da conversa e da mensagem gravadas."""
+    body = send(client, restaurant_id, user, "quero um risoto").json()
+
+    (start_run, start, start_fields), (finish_run, finish, finish_fields) = logged_events(graph_records)
+    assert (start, finish) == ("run_started", "run_finished")
+    assert start_run == finish_run != "-"
+    assert set(start_fields) == {"restaurant", "user", "history", "restrictions"}
+    assert (start_fields["restaurant"], start_fields["history"], start_fields["restrictions"]) == (restaurant_id, 0, 1)
+    assert isinstance(start_fields["user"], int)
+    assert finish_fields["conversation"] == body["conversation_id"]
+    assert finish_fields["message"] == body["id"]
+    assert (finish_fields["outcome"], finish_fields["attempts"], finish_fields["returns"]) == ("approved", 2, 1)
+
+
+def test_each_message_gets_its_own_run_identifier(
+    client: TestClient,
+    graph: FakeGraph,
+    restaurant_id: int,
+    user: str,
+    graph_records: list[logging.LogRecord],
+) -> None:
+    """Duas mensagens seguidas geram execuções com identificadores diferentes."""
+    send(client, restaurant_id, user, "quero um risoto")
+    send(client, restaurant_id, user, "e de sobremesa?")
+
+    run_ids = {run_id for run_id, _, _ in logged_events(graph_records)}
+    assert len(run_ids) == 2
+
+
+def test_provider_failure_does_not_log_the_run_as_finished(
+    client: TestClient,
+    graph: FakeGraph,
+    restaurant_id: int,
+    user: str,
+    graph_records: list[logging.LogRecord],
+) -> None:
+    """Com a Groq fora do ar, a execução abre mas não fecha: a falha é registrada pelo nó que falhou."""
+    graph.error = LLMUnavailableError("O serviço de inteligência artificial está indisponível no momento.")
+
+    response = send(client, restaurant_id, user, "quero um risoto")
+
+    assert response.status_code == 503
+    assert [name for _, name, _ in logged_events(graph_records)] == ["run_started"]

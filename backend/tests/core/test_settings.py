@@ -1,4 +1,5 @@
 import pytest
+from pydantic import ValidationError
 
 from core.settings import Settings
 
@@ -30,3 +31,20 @@ def test_extractor_model_can_differ_from_the_other_roles(monkeypatch: pytest.Mon
     assert settings.extractor_model == "modelo-maior"
     assert settings.validator_model == "modelo-base"
     assert settings.assistant_model == "modelo-base"
+
+
+def test_log_level_defaults_to_info(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("LOG_LEVEL", raising=False)
+
+    assert build_settings(monkeypatch).log_level == "INFO"
+
+
+def test_log_level_accepts_lowercase_names(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert build_settings(monkeypatch, LOG_LEVEL="warning").log_level == "WARNING"
+
+
+def test_unknown_log_level_names_the_variable(monkeypatch: pytest.MonkeyPatch) -> None:
+    with pytest.raises(ValidationError) as error:
+        build_settings(monkeypatch, LOG_LEVEL="VERBOSO")
+
+    assert "LOG_LEVEL" in str(error.value)
