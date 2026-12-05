@@ -32,6 +32,12 @@ A API responde em <http://localhost:8000/docs> e `GET /health` devolve
   continuam lá na próxima subida. **`docker compose down -v` apaga os volumes**:
   os dados somem e o modelo é baixado de novo.
 - **Reconstruir após mudar o código:** `docker compose up -d --build --wait`.
+- **Atualizando de uma versão anterior:** as tabelas nascem por `create_all`,
+  que não altera tabela existente. Quando uma versão acrescenta colunas (como
+  a 0.8.0, com as credenciais do widget), recrie o banco de desenvolvimento:
+  sem Docker, apague `backend/data/db.sqlite3`; no Docker, rode
+  `docker compose down` e `docker volume rm atendeai_data`. Esse comando
+  preserva o cache do modelo, que o `docker compose down -v` apagaria junto.
 - **Logs:** `docker compose logs -f backend`. O log do container é rotacionado
   (até 3 arquivos de 10 MB), porque traz o conteúdo das respostas do
   assistente; veja [Lendo a trilha de uma resposta](#lendo-a-trilha-de-uma-resposta).
@@ -120,12 +126,38 @@ do `.env`:
 
     export ADMIN_API_KEY=...   # o mesmo valor do .env
 
-Cadastre o restaurante e envie as fotos (de 1 a 10, na ordem das páginas):
+Cadastre o restaurante, informando as origens (esquema, host e porta) em que o
+widget dele vai rodar:
 
     curl -X POST http://localhost:8000/restaurants \
       -H "X-API-Key: $ADMIN_API_KEY" \
       -H "Content-Type: application/json" \
-      -d '{"name": "Cantina da Praça"}'
+      -d '{"name": "Cantina da Praça", "widget_allowed_origins": ["https://cantinadapraca.com.br"]}'
+
+A resposta (`201`) traz o id e as credenciais do widget:
+
+    {"id": 1, "name": "Cantina da Praça", "widget_key": "rk_pub_...",
+     "widget_secret": "rk_sec_...", "widget_allowed_origins": ["https://cantinadapraca.com.br"]}
+
+- `widget_key` é pública: vai na tag do widget, no site do restaurante.
+- `widget_secret` fica com o backend do restaurante, que o usa para assinar o
+  token do cliente logado. **Ele só aparece nesta resposta**: guarde-o e nunca
+  o coloque no navegador.
+- `widget_allowed_origins` lista as origens em que o widget pode rodar; vazia,
+  nenhuma é aceita. Elas são guardadas como o navegador as manda: em
+  minúsculas, sem a barra final e sem a porta padrão (`:443` no `https`, `:80`
+  no `http`). Origem com caminho (`/cardapio`) ou com outro esquema é recusada
+  com `422`.
+
+Para trocar as origens depois (a lista inteira é substituída, e a resposta não
+traz o segredo):
+
+    curl -X PUT http://localhost:8000/restaurants/1/widget-origins \
+      -H "X-API-Key: $ADMIN_API_KEY" \
+      -H "Content-Type: application/json" \
+      -d '{"widget_allowed_origins": ["https://cantinadapraca.com.br", "http://localhost:8030"]}'
+
+Envie as fotos do cardápio (de 1 a 10, na ordem das páginas):
 
     curl -X POST http://localhost:8000/restaurants/1/menu \
       -H "X-API-Key: $ADMIN_API_KEY" \

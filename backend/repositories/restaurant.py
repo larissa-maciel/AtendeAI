@@ -1,3 +1,4 @@
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from models import Restaurant
@@ -17,3 +18,8 @@ class RestaurantRepository:
     def get(db: Session, restaurant_id: int) -> Restaurant | None:
         """Busca um restaurante pelo id."""
         return db.get(Restaurant, restaurant_id)
+
+    @staticmethod
+    def get_by_widget_key(db: Session, widget_key: str) -> Restaurant | None:
+        """Busca o restaurante dono da chave pública do widget."""
+        return db.scalar(select(Restaurant).where(Restaurant.widget_key == widget_key))
