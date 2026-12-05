@@ -23,9 +23,9 @@ O validador roda em toda mensagem e custa pelo menos uma chamada extra à Groq (
 
 ## Impact
 
-- **Código**: nova pasta `backend/scripts/evaluation/` com um arquivo por responsabilidade (cenários, cardápios, corretor, juiz, estatística, execução e relatório) e o ponto de entrada `backend/scripts/evaluate_validator.py`. Nenhum arquivo de `routes/`, `controllers/`, `repositories/`, `models/` ou `services/` é alterado.
+- **Código**: nova pasta `backend/scripts/evaluation/` com um arquivo por responsabilidade (cenários, cardápios, corretor, extrator, estatística, execução e relatório) e o ponto de entrada `backend/scripts/evaluate_validator.py`. Nenhum arquivo de `routes/`, `controllers/`, `repositories/`, `models/` ou `services/` é alterado.
 - **Testes**: o corretor, a estatística e o relatório têm testes unitários com LLM falso. As chamadas reais à Groq ficam só no script de execução manual, como no `verify_assistant.py`.
-- **Custo e tempo**: o piloto (~10 execuções) e a rodada completa chamam a Groq de verdade, cada execução com várias chamadas (assistente, tool, validador e, nas reprovações, novas rodadas) mais o juiz. O tamanho da rodada completa é decidido pela taxa de erro medida no piloto.
+- **Custo e tempo**: o piloto (~10 execuções) e a rodada completa chamam a Groq de verdade, cada execução com várias chamadas (assistente, tool, validador e, nas reprovações, novas rodadas) mais o extrator. O tamanho da rodada completa é decidido pela taxa de erro medida no piloto.
 - **Dados**: os resultados de cada execução são gravados em arquivo local (`jsonl`) fora do git; os cardápios e as etiquetas de teste são código do repositório e não contêm dados pessoais.
 - **Privacidade**: os cenários usam restrições fictícias; nada de cliente real entra no estudo.
 - **Dependências**: nenhuma nova; a estatística (teste exato dos pares e intervalo de Wilson) é pequena e escrita sem biblioteca extra.
