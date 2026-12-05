@@ -117,3 +117,11 @@ def test_validator_prompt_describes_the_three_checks() -> None:
     assert "lista de pratos buscados" in VALIDATOR_SYSTEM_PROMPT
     assert "conflitar com uma restrição" in VALIDATOR_SYSTEM_PROMPT
     assert "confirmar os ingredientes com a equipe" in VALIDATOR_SYSTEM_PROMPT
+
+
+def test_validator_prompt_uses_the_traditional_recipe_only_for_defining_ingredients() -> None:
+    """Sem ingredientes listados, o validador usa a receita tradicional, mas só reprova o que define o prato."""
+    assert "receita tradicional do prato" in VALIDATOR_SYSTEM_PROMPT
+    assert "parte que define o prato" in VALIDATOR_SYSTEM_PROMPT
+    assert "algumas versões da receita" in VALIDATOR_SYSTEM_PROMPT
+    assert "Um ingrediente que o cardápio não lista não é violação" not in VALIDATOR_SYSTEM_PROMPT
