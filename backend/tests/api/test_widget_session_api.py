@@ -9,41 +9,9 @@ from sqlalchemy.orm import Session, sessionmaker
 from controllers.widget_session import INVALID_WIDGET_KEY_MESSAGE
 from models import User
 from services.widget import INVALID_CUSTOMER_TOKEN_MESSAGE, INVALID_SESSION_MESSAGE, ORIGIN_NOT_ALLOWED_MESSAGE
+from tests.api.widget_helpers import bearer, create_restaurant, open_session
 from tests.conftest import TEST_ADMIN_API_KEY, TEST_WIDGET_SESSION_SECRET
 from tests.fakes import sign_customer_token
-
-SITE = "http://localhost:8030"
-
-
-@pytest.fixture
-def widget_client(app: FastAPI) -> TestClient:
-    """Navegador na página do restaurante: manda o `Origin` permitido e nenhuma chave de administração."""
-    return TestClient(app, headers={"Origin": SITE})
-
-
-def create_restaurant(client: TestClient, name: str = "Cantina da Nonna", origins: list[str] | None = None) -> dict:
-    """Cadastra um restaurante pela rota de administração e devolve a resposta com as credenciais."""
-    payload = {"name": name, "widget_allowed_origins": [SITE] if origins is None else origins}
-    return client.post("/restaurants", json=payload).json()
-
-
-@pytest.fixture
-def cantina(client: TestClient) -> dict:
-    """A Cantina da Nonna, que aceita o widget em `http://localhost:8030`."""
-    return create_restaurant(client)
-
-
-def open_session(widget_client: TestClient, restaurant_key: str, customer_token: str | None = None, **headers: str):
-    """Abre a sessão do widget, como convidado ou com o token do cliente logado."""
-    body = {"restaurant_key": restaurant_key}
-    if customer_token is not None:
-        body["customer_token"] = customer_token
-    return widget_client.post("/widget/sessions", json=body, headers=headers)
-
-
-def bearer(session_token: str) -> dict[str, str]:
-    """Header com a sessão do widget."""
-    return {"Authorization": f"Bearer {session_token}"}
 
 
 def users(session_factory: sessionmaker[Session]) -> list[User]:

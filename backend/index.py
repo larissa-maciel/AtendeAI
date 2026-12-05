@@ -20,6 +20,7 @@ from routes import (
     message_router,
     restaurant_router,
     user_router,
+    widget_message_router,
     widget_session_router,
 )
 from services.graph.utils.run_trail import attach_run_trail_handler
@@ -85,6 +86,7 @@ app.include_router(user_router)
 app.include_router(menu_router)
 app.include_router(message_router)
 app.include_router(widget_session_router)
+app.include_router(widget_message_router)
 
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=8000)

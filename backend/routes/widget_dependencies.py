@@ -4,9 +4,11 @@ from typing import Annotated
 from fastapi import Depends, Header, Security
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from core.exceptions import UnauthorizedError
+from controllers.message import CONVERSATION_NOT_FOUND_MESSAGE
+from core.exceptions import NotFoundError, UnauthorizedError
 from core.settings import settings
-from models import Restaurant, User
+from models import Conversation, Restaurant, User
+from repositories import ConversationRepository
 from routes.dependencies import DbSession
 from services.widget import INVALID_SESSION_MESSAGE, WidgetSessionSigner, ensure_origin_allowed
 
@@ -60,3 +62,19 @@ def get_widget_context(
 
 
 WidgetContextDep = Annotated[WidgetContext, Depends(get_widget_context)]
+
+
+def get_widget_conversation(conversation_id: int, context: WidgetContextDep, db: DbSession) -> Conversation:
+    """Resolve a conversa da rota, que precisa ser do cliente da sessão, ou responde `404`.
+
+    A conversa de outro cliente, inclusive a do convidado no mesmo navegador
+    depois de entrar como cliente identificado, tem a mesma resposta de uma
+    conversa que não existe.
+    """
+    conversation = ConversationRepository.get_for_user(db, context.user.id, conversation_id)
+    if conversation is None:
+        raise NotFoundError(CONVERSATION_NOT_FOUND_MESSAGE)
+    return conversation
+
+
+WidgetConversationDep = Annotated[Conversation, Depends(get_widget_conversation)]
