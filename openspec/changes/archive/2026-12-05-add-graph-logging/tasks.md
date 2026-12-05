@@ -72,7 +72,7 @@ Os testes deste grupo conferem os dados estruturados dos registros (`event`, cam
   - o que entra e o que nunca entra nos logs;
   - o `LOG_LEVEL` e a rotação no compose.
   Verificar seguindo o roteiro documentado com uma mensagem real: com `docker compose logs backend | grep <identificador>`, a trilha inteira aparece em ordem.
-- [ ] 6.2 Propor ao usuário a mudança do `CLAUDE.md`: na seção de segurança, a exceção para os logs do grafo (rascunhos, saída do validador e consultas) e as proteções de D5 e D7. Aplicar só depois da aprovação explícita e verificar que o texto aprovado é o que foi gravado.
+- [x] 6.2 Propor ao usuário a mudança do `CLAUDE.md`: na seção de segurança, a exceção para os logs do grafo (rascunhos, saída do validador e consultas) e as proteções de D5 e D7. Aplicar só depois da aprovação explícita e verificar que o texto aprovado é o que foi gravado.
 - [x] 6.3 Rodar a suíte completa (`cd backend && uv run pytest`) e `npx --offline @fission-ai/openspec validate add-graph-logging --strict`. Verificar que os dois passam.
 
 ## Workflow follow-up
