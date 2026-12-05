@@ -1,9 +1,12 @@
 from pathlib import Path
+from typing import Literal
 
-from pydantic import AliasChoices, Field, SecretStr, model_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).parent.parent.parent
+
+LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 
 
 class Settings(BaseSettings):
@@ -40,6 +43,18 @@ class Settings(BaseSettings):
 
     menu_max_files: int = Field(default=10, ge=1)
     menu_max_file_mb: int = Field(default=10, ge=1)
+
+    log_level: LogLevel = Field(default="INFO", validation_alias="LOG_LEVEL")
+
+    @field_validator("log_level", mode="before")
+    @classmethod
+    def normalize_log_level(cls, value: object) -> object:
+        """Aceita o nível em qualquer combinação de maiúsculas e minúsculas, como `warning`.
+
+        O alias `LOG_LEVEL` faz o erro de um nível inválido citar o nome da
+        variável de ambiente, e não o do campo.
+        """
+        return value.strip().upper() if isinstance(value, str) else value
 
     @model_validator(mode="after")
     def fill_role_models(self) -> "Settings":
