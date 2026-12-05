@@ -7,6 +7,7 @@ import uvicorn
 from fastapi import FastAPI
 from sqlalchemy.exc import OperationalError
 
+from core.cors import PrefixCORSMiddleware
 from core.error_handlers import register_error_handlers
 from core.logging import configure_logging
 from core.openapi import install_openapi_file_format
@@ -19,6 +20,7 @@ from routes import (
     message_router,
     restaurant_router,
     user_router,
+    widget_session_router,
 )
 from services.graph.utils.run_trail import attach_run_trail_handler
 from services.ingestion.rag import DishIndexStore, build_embeddings
@@ -71,11 +73,18 @@ app = FastAPI(title="AtendeAI", lifespan=lifespan)
 register_error_handlers(app)
 install_openapi_file_format(app)
 app.middleware("http")(limit_menu_upload_size)
+app.add_middleware(
+    PrefixCORSMiddleware,
+    prefix="/widget",
+    allow_methods=["GET", "POST", "PUT"],
+    allow_headers=["Authorization", "Content-Type"],
+)
 app.include_router(health_router)
 app.include_router(restaurant_router)
 app.include_router(user_router)
 app.include_router(menu_router)
 app.include_router(message_router)
+app.include_router(widget_session_router)
 
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=8000)
