@@ -200,3 +200,21 @@ Respostas de erro:
 | `404` | O restaurante ou o cliente não existe, ou a conversa não é desse cliente. |
 | `422` | Mensagem vazia ou com mais de 2000 caracteres. |
 | `503` | A Groq está indisponível; nada foi gravado. |
+
+## Medindo o efeito do validador
+
+Um estudo manual mede se o validador faz o assistente entregar respostas mais seguras
+e quanto ele custa. Ele roda o grafo de produção com a Groq de verdade, sobre cenários
+de risco e de controle, em dois cardápios de teste (com e sem ingredientes). O rascunho
+da primeira tentativa vale como o resultado sem validador, e a resposta entregue como o
+resultado com validador. Um modelo extrator lê as respostas e preenche uma ficha de
+pratos, e um corretor em código cruza a ficha com etiquetas de alergênicos escondidas do
+sistema, de modo que o gabarito não depende do validador.
+
+    cd backend
+    PYTHONPATH=. uv run python scripts/evaluate_validator.py --repeat 1
+
+Cada execução chama a Groq. O modelo do extrator vem de `EXTRACTOR_MODEL` no `.env`
+(sem ele, de `GROQ_MODEL`). Como funciona cada parte, as regras de classificação, as
+métricas, a estatística, os parâmetros, o formato dos resultados e as limitações estão
+em [`backend/scripts/evaluation/README.md`](backend/scripts/evaluation/README.md).
