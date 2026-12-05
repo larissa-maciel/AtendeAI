@@ -48,9 +48,9 @@
 
 ## 6. Integração
 
-- [ ] 6.1 Apagar `backend/data/db.sqlite3` e subir a aplicação — verificar no log que o modelo de embedding carregou e, com `sqlite3 backend/data/db.sqlite3 .schema`, que as tabelas estão no formato novo
-- [ ] 6.2 Rodar o fluxo completo com uma foto real de cardápio e a Groq de verdade: criar restaurante, cadastrar cliente com restrições, enviar o cardápio e conversar — verificar os cenários "Busca logo após o envio", "Pedido que conflita com a restrição" e "Referência a mensagem anterior"
-- [ ] 6.3 Rodar a suíte inteira — verificar que `uv run pytest` passa sem falhas
+- [x] 6.1 Apagar `backend/data/db.sqlite3` e subir a aplicação — verificar no log que o modelo de embedding carregou e, com `sqlite3 backend/data/db.sqlite3 .schema`, que as tabelas estão no formato novo
+- [x] 6.2 Rodar o fluxo completo com uma foto real de cardápio e a Groq de verdade: criar restaurante, cadastrar cliente com restrições, enviar o cardápio e conversar — verificar os cenários "Busca logo após o envio", "Pedido que conflita com a restrição" e "Referência a mensagem anterior"
+- [x] 6.3 Rodar a suíte inteira — verificar que `uv run pytest` passa sem falhas
 
 ## Workflow follow-up
 
