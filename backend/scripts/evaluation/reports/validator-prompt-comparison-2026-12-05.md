@@ -38,7 +38,7 @@ A diferença entre 10 e 12 rascunhos inseguros vem do sorteio do modelo, já que
 - **Viés de autor:** o prompt novo e os cenários foram escritos pela mesma pessoa. Os exemplos do prompt usam pratos que não estão no cardápio de teste, mas uma bateria com pratos e cenários novos ainda é necessária.
 - **Amostra efetiva pequena:** as 10 melhoras vieram de 5 cenários repetidos 3 vezes. As repetições do mesmo cenário não são independentes entre si.
 - **Controles pequenos:** 15 execuções por cardápio dão intervalo de 0 a 20,4% para o falso alarme; "0 falsos alarmes" não significa que eles não existam.
-- **Extrator ainda sem conferência manual:** a conferência de 20 respostas contra os fatos extraídos (tarefa 6.1 da change do estudo) não foi feita.
+- **Conferência do extrator sem registro:** o usuário do projeto conferiu à mão as respostas contra os fatos extraídos, mas o número e a lista das respostas conferidas não foram registrados, então não há taxa de concordância para citar.
 - **Respostas vazias do assistente** (2 de 36 no rascunho) acontecem independentemente do validador e estão registradas na issue #10, com causa não verificada.
 
 ## O prompt antes e o que mudou
@@ -102,7 +102,7 @@ Um juiz receberia a restrição e decidiria "esta resposta é segura?". Isso foi
 2. **Opacidade.** O veredito de um juiz é uma opinião de modelo. A ficha do extrator é um fato conferível e fica gravada em cada linha do arquivo de resultados.
 3. **Testabilidade.** A regra de decisão em código tem teste unitário; a de um modelo não tem.
 
-Limitação: o extrator também erra, por exemplo ao registrar uma expressão genérica como "pratos com carne" como prato recusado. A conferência manual de 20 respostas contra as fichas ainda não foi feita.
+Limitação: o extrator também erra, por exemplo ao registrar uma expressão genérica como "pratos com carne" como prato recusado. A conferência manual das respostas contra as fichas foi feita pelo usuário do projeto, sem registro da taxa de concordância.
 
 ## Como as métricas são calculadas
 
