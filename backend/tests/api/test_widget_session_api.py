@@ -236,3 +236,52 @@ def test_refusals_never_expose_tokens_secrets_or_restrictions(
     for answer in answers:
         for exposed in [*secrets, "amendoim", "cli-maria"]:
             assert exposed not in answer.text
+
+
+def test_same_external_id_in_two_restaurants_are_different_customers(
+    client: TestClient, widget_client: TestClient, cantina: dict, session_factory: sessionmaker[Session]
+) -> None:
+    """Cenário "Mesmo id em restaurantes diferentes": cada restaurante ganha o próprio cliente `cli-42`."""
+    bistro = create_restaurant(client, name="Bistrô")
+
+    open_session(widget_client, cantina["widget_key"], sign_customer_token(cantina["widget_secret"], sub="cli-42"))
+    open_session(
+        widget_client,
+        bistro["widget_key"],
+        sign_customer_token(bistro["widget_secret"], sub="cli-42", restrictions=["vegano"]),
+    )
+
+    stored = {(user.restaurant_id, user.external_id): user.restrictions for user in users(session_factory)}
+    assert stored == {(cantina["id"], "cli-42"): ["sem lactose"], (bistro["id"], "cli-42"): ["vegano"]}
+
+
+def test_customer_of_another_restaurant_shares_nothing(
+    client: TestClient, widget_client: TestClient, cantina: dict
+) -> None:
+    """Cenário "Usuário de outro restaurante": a `cli-7` do Bistrô não empresta restrições nem conversas à da Cantina."""
+    bistro = create_restaurant(client, name="Bistrô")
+    open_session(
+        widget_client,
+        bistro["widget_key"],
+        sign_customer_token(bistro["widget_secret"], sub="cli-7", restrictions=["alergia a amendoim"]),
+    )
+
+    cantina_session = open_session(
+        widget_client,
+        cantina["widget_key"],
+        sign_customer_token(cantina["widget_secret"], sub="cli-7", restrictions=["vegetariano"]),
+    ).json()
+
+    assert cantina_session["user"]["restrictions"] == ["vegetariano"]
+    profile = widget_client.get("/widget/me", headers=bearer(cantina_session["session_token"])).json()
+    assert profile["restaurant_name"] == "Cantina da Nonna"
+
+
+def test_guest_can_clear_its_restrictions(widget_client: TestClient, cantina: dict) -> None:
+    """Cenário "Restrições removidas": o convidado pode voltar a não ter nenhuma restrição."""
+    token = open_session(widget_client, cantina["widget_key"]).json()["session_token"]
+    widget_client.put("/widget/me/restrictions", json={"restrictions": ["vegano"]}, headers=bearer(token))
+
+    response = widget_client.put("/widget/me/restrictions", json={"restrictions": []}, headers=bearer(token))
+
+    assert response.json()["user"]["restrictions"] == []

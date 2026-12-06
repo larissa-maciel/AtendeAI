@@ -8,7 +8,7 @@ from schemas.restaurant import (
     RestaurantResponse,
     WidgetOriginsUpdateRequest,
 )
-from schemas.user import RestrictionsUpdateRequest, UserCreateRequest, UserResponse
+from schemas.user import RestrictionsUpdateRequest
 from schemas.widget_session import (
     CustomerClaims,
     WidgetProfileResponse,
@@ -29,8 +29,6 @@ __all__ = [
     "RestaurantCreatedResponse",
     "RestaurantResponse",
     "RestrictionsUpdateRequest",
-    "UserCreateRequest",
-    "UserResponse",
     "WidgetOriginsUpdateRequest",
     "WidgetProfileResponse",
     "WidgetSessionCreateRequest",

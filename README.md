@@ -204,22 +204,58 @@ Respostas de erro:
 
 ## Conversando com o assistente
 
-O cliente final conversa com um assistente que recomenda pratos do cardápio
-respeitando as restrições alimentares dele. O cliente é identificado pelo par
-restaurante + `external_id`: o `external_id` é o código dele no sistema do
-restaurante (o mesmo cliente pode ter o mesmo código em outro restaurante, sem
-conflito). O sistema não devolve nem pede o id interno do banco.
+O cliente final conversa com o assistente só pelas rotas do widget
+(`/widget/...`), que o navegador chama a partir do site do restaurante. Quem
+fala é decidido por uma sessão assinada pelo AtendeAI: o restaurante e o
+cliente vêm sempre dela, nunca do endereço nem do corpo da requisição.
+**Incompatível** com as versões anteriores: as rotas de clientes e de conversa
+em `/restaurants/{restaurant_id}/users/...` deixaram de existir.
 
-Cadastre o cliente com as restrições e converse (o restaurante precisa ter
-enviado o cardápio):
+**1. Abrir a sessão.** O widget manda a chave pública do restaurante. Toda
+rota do widget confere o header `Origin`, que o navegador manda sozinho; com
+`curl`, ele precisa ir explícito e estar entre as origens do restaurante:
 
-    curl -X POST http://localhost:8000/restaurants/1/users \
-      -H "X-API-Key: $ADMIN_API_KEY" \
+    export WIDGET_KEY=rk_pub_...       # a widget_key do cadastro
+    export ORIGIN=http://localhost:8030
+
+    curl -X POST http://localhost:8000/widget/sessions \
+      -H "Origin: $ORIGIN" \
       -H "Content-Type: application/json" \
-      -d '{"external_id": "cliente-8841", "name": "Maria", "restrictions": ["glúten"]}'
+      -d "{\"restaurant_key\": \"$WIDGET_KEY\"}"
 
-    curl -X POST http://localhost:8000/restaurants/1/users/cliente-8841/messages \
-      -H "X-API-Key: $ADMIN_API_KEY" \
+Sem `customer_token`, a sessão é de um **convidado**: um visitante anônimo,
+criado na hora, com o nome "Visitante" e sem restrições. Para um cliente
+**logado no site do restaurante**, o backend do restaurante assina um token
+com o `widget_secret` e o site o entrega ao widget, que o manda em
+`customer_token`. O token é um JWT HS256 com o `external_id` em `sub`, o nome,
+as restrições e a validade:
+
+    import jwt, datetime
+    token = jwt.encode(
+        {"sub": "cliente-8841", "name": "Maria", "restrictions": ["glúten"],
+         "exp": datetime.datetime.now(datetime.UTC) + datetime.timedelta(hours=1)},
+        WIDGET_SECRET, algorithm="HS256",
+    )
+
+Na primeira entrada, o cliente é criado no AtendeAI; nas seguintes, o nome e
+as restrições são atualizados a partir do token mais recente. Não há rota de
+cadastro de cliente: o cadastro vem do restaurante, assinado.
+
+A resposta (`201`) traz a sessão, o restaurante e o cliente:
+
+    {"restaurant_name": "Cantina da Praça",
+     "user": {"name": "Visitante", "restrictions": [], "is_guest": true},
+     "session_token": "eyJ...", "expires_at": "2026-12-12T18:00:00Z"}
+
+A sessão vale até 7 dias e nunca mais que o token do cliente logado.
+
+**2. Conversar.** Com a sessão em `Authorization: Bearer`:
+
+    export SESSION=eyJ...              # o session_token recebido
+
+    curl -X POST http://localhost:8000/widget/messages \
+      -H "Origin: $ORIGIN" \
+      -H "Authorization: Bearer $SESSION" \
       -H "Content-Type: application/json" \
       -d '{"content": "O que vocês têm de petisco?"}'
 
@@ -229,22 +265,22 @@ A resposta (`201`) traz a pergunta, a resposta entregue e o `conversation_id`:
      "ai_message": "...", "created_at": "2026-12-04T12:00:00"}
 
 A conversa nasce na primeira mensagem. Para continuar, envie o
-`conversation_id` recebido, e o assistente lembra das 10 últimas trocas:
+`conversation_id` recebido, e o assistente lembra das 10 últimas trocas. Para
+ver a conversa, paginada e em ordem cronológica:
 
-    curl -X POST http://localhost:8000/restaurants/1/users/cliente-8841/messages \
-      -H "X-API-Key: $ADMIN_API_KEY" \
-      -H "Content-Type: application/json" \
-      -d '{"content": "e de sobremesa?", "conversation_id": 1}'
+    curl -H "Origin: $ORIGIN" -H "Authorization: Bearer $SESSION" \
+      "http://localhost:8000/widget/conversations/1/messages?page=1&page_size=20"
 
-Para ver a conversa, paginada e em ordem cronológica:
-
-    curl -H "X-API-Key: $ADMIN_API_KEY" "http://localhost:8000/restaurants/1/users/cliente-8841/conversations/1/messages?page=1&page_size=20"
+**3. Cliente e restrições.** `GET /widget/me` devolve o restaurante e o cliente
+da sessão, com as restrições atuais. O convidado troca a lista inteira das
+dele com `PUT /widget/me/restrictions` (`{"restrictions": ["glúten"]}`); o
+cliente logado recebe `403`, porque as dele vêm do cadastro no restaurante.
 
 Regras da conversa:
 
-- As restrições vêm sempre do cadastro do cliente. O que ele escreve na
-  mensagem nunca as altera; para mudá-las, use
-  `PUT /restaurants/{restaurant_id}/users/{external_id}/restrictions`.
+- As restrições vêm sempre do cadastro: os botões do widget, para o
+  convidado, ou o token do restaurante, para o cliente logado. O que o cliente
+  escreve na mensagem nunca as altera.
 - Toda resposta passa por um validador que confere os pratos contra as
   restrições. Se a resposta for reprovada, o assistente tenta de novo, até 3
   vezes; na terceira reprovação o cliente recebe uma resposta segura fixa,
@@ -258,8 +294,10 @@ Respostas de erro:
 
 | Status | Quando |
 | --- | --- |
-| `404` | O restaurante ou o cliente não existe, ou a conversa não é desse cliente. |
-| `422` | Mensagem vazia ou com mais de 2000 caracteres. |
+| `401` | Chave do widget, token do cliente ou sessão inválidos ou expirados. A mensagem não diz qual parte falhou. |
+| `403` | A página não está numa origem permitida do restaurante, ou o cliente logado tentou trocar as restrições. |
+| `404` | A conversa não existe ou não é do cliente da sessão. |
+| `422` | Mensagem vazia ou com mais de 2000 caracteres, ou restrições fora do formato. |
 | `503` | A Groq está indisponível; nada foi gravado. |
 
 ## Lendo a trilha de uma resposta

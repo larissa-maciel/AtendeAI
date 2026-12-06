@@ -17,9 +17,7 @@ from data.database import Base, engine
 from routes import (
     health_router,
     menu_router,
-    message_router,
     restaurant_router,
-    user_router,
     widget_message_router,
     widget_session_router,
 )
@@ -82,9 +80,7 @@ app.add_middleware(
 )
 app.include_router(health_router)
 app.include_router(restaurant_router)
-app.include_router(user_router)
 app.include_router(menu_router)
-app.include_router(message_router)
 app.include_router(widget_session_router)
 app.include_router(widget_message_router)
 

@@ -8,23 +8,18 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from core.admin_auth import INVALID_ADMIN_KEY_MESSAGE
 from models import Restaurant
-from routes.dependencies import get_assistant_graph, get_ingestion_service
+from routes.dependencies import get_ingestion_service
 from tests.api.test_menu_api import image_bytes
 
 WRONG_KEY = "chave-errada-que-nao-pode-voltar-na-resposta"
 
 
 class Untouchable:
-    """Dependência falsa que registra qualquer uso: o grafo e a ingestão não podem ser alcançados sem a chave."""
+    """Ingestão falsa que registra qualquer uso: o OCR e o LLM do cardápio não podem ser alcançados sem a chave."""
 
     def __init__(self) -> None:
         """Começa sem nenhum uso registrado."""
         self.calls: list[Any] = []
-
-    def invoke(self, state: Any) -> Any:
-        """Registra a chamada ao grafo."""
-        self.calls.append(state)
-        raise AssertionError("O grafo não deveria ser chamado sem a chave.")
 
     def ingest(self, *args: Any, **kwargs: Any) -> Any:
         """Registra a chamada à ingestão."""
@@ -34,9 +29,8 @@ class Untouchable:
 
 @pytest.fixture
 def untouchable(app: FastAPI) -> Untouchable:
-    """Troca o grafo e a ingestão por uma dependência que acusa qualquer uso."""
+    """Troca a ingestão do cardápio por uma dependência que acusa qualquer uso."""
     fake = Untouchable()
-    app.dependency_overrides[get_assistant_graph] = lambda: fake
     app.dependency_overrides[get_ingestion_service] = lambda: fake
     return fake
 
@@ -51,9 +45,8 @@ def count_restaurants(session_factory: sessionmaker[Session]) -> int:
     ("method", "path", "body"),
     [
         ("post", "/restaurants", {"name": "Cantina"}),
-        ("post", "/restaurants/1/users", {"external_id": "cli-42", "name": "Ana"}),
+        ("put", "/restaurants/1/widget-origins", {"widget_allowed_origins": []}),
         ("get", "/restaurants/1/menu/dishes", None),
-        ("post", "/restaurants/1/users/cli-42/messages", {"content": "oi"}),
     ],
 )
 def test_every_restaurant_router_requires_the_key(
@@ -80,6 +73,16 @@ def test_wrong_key_is_never_echoed(anonymous_client: TestClient) -> None:
 
     assert response.status_code == 401
     assert WRONG_KEY not in response.text
+
+
+def test_dishes_are_not_listed_with_the_wrong_key(client: TestClient, anonymous_client: TestClient) -> None:
+    """Cenário "Listagem de pratos com a chave errada": 401 e nenhum prato devolvido."""
+    restaurant_id = client.post("/restaurants", json={"name": "Cantina"}).json()["id"]
+
+    response = anonymous_client.get(f"/restaurants/{restaurant_id}/menu/dishes", headers={"X-API-Key": WRONG_KEY})
+
+    assert response.status_code == 401
+    assert "items" not in response.json()
 
 
 def test_menu_upload_without_the_key_never_reaches_the_ingestion(

@@ -7,9 +7,8 @@ from sqlalchemy.orm import Session
 from core.exceptions import NotFoundError
 from core.settings import settings
 from data.database import get_db
-from controllers.message import CONVERSATION_NOT_FOUND_MESSAGE
-from models import Conversation, Restaurant, User
-from repositories import ConversationRepository, RestaurantRepository, UserRepository
+from models import Restaurant
+from repositories import RestaurantRepository
 from schemas.pagination import PageParams
 from services.graph.graph import build_default_graph
 from services.graph.state import GraphState
@@ -31,35 +30,6 @@ def get_restaurant(restaurant_id: int, db: DbSession) -> Restaurant:
 
 
 RestaurantDep = Annotated[Restaurant, Depends(get_restaurant)]
-
-
-def get_user(external_id: str, restaurant: RestaurantDep, db: DbSession) -> User:
-    """Resolve o cliente da rota dentro do restaurante da rota, ou responde `404`.
-
-    A mensagem é a mesma quando o cliente existe só em outro restaurante, para
-    não revelar dados de um restaurante a partir da rota de outro.
-    """
-    user = UserRepository.get_by_external_id(db, restaurant.id, external_id)
-    if user is None:
-        raise NotFoundError("Usuário não encontrado.")
-    return user
-
-
-UserDep = Annotated[User, Depends(get_user)]
-
-
-def get_conversation(conversation_id: int, user: UserDep, db: DbSession) -> Conversation:
-    """Resolve a conversa da rota, que precisa ser do cliente da rota, ou responde `404`.
-
-    A conversa de outro cliente tem a mesma resposta de uma conversa que não existe.
-    """
-    conversation = ConversationRepository.get_for_user(db, user.id, conversation_id)
-    if conversation is None:
-        raise NotFoundError(CONVERSATION_NOT_FOUND_MESSAGE)
-    return conversation
-
-
-ConversationDep = Annotated[Conversation, Depends(get_conversation)]
 
 
 def get_index_store(request: Request) -> DishIndexStore:
