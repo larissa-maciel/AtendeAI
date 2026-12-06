@@ -8,6 +8,8 @@ BASE_DIR = Path(__file__).parent.parent.parent
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 
+MIN_SECRET_LENGTH = 32
+
 
 class Settings(BaseSettings):
     """Configuração da aplicação, lida das variáveis de ambiente e do `.env` da raiz.
@@ -16,6 +18,11 @@ class Settings(BaseSettings):
     estudo do validador) tem o próprio modelo e herda `groq_model` quando ele não
     é definido. Assim dá para trocar só o assistente por um modelo maior sem
     mexer nos outros papéis. O extrator só é usado pelo estudo manual do validador.
+
+    A chave de administração e o segredo das sessões do widget são obrigatórios:
+    sem eles, a aplicação não sobe, em vez de subir com as rotas abertas. Os
+    erros de validação não repetem o valor recebido, para um segredo inválido
+    não aparecer no log da subida.
     """
 
     model_config = SettingsConfigDict(
@@ -23,11 +30,14 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="allow",
+        hide_input_in_errors=True,
     )
 
     groq_api_key: SecretStr = Field(
         validation_alias=AliasChoices("GROQ_API_KEY", "GROK_API_KEY")
     )
+    admin_api_key: SecretStr = Field(validation_alias="ADMIN_API_KEY")
+    widget_session_secret: SecretStr = Field(validation_alias="WIDGET_SESSION_SECRET")
     groq_model: str = "openai/gpt-oss-20b"
     assistant_model: str = ""
     validator_model: str = ""
@@ -55,6 +65,18 @@ class Settings(BaseSettings):
         variável de ambiente, e não o do campo.
         """
         return value.strip().upper() if isinstance(value, str) else value
+
+    @field_validator("admin_api_key", "widget_session_secret")
+    @classmethod
+    def require_long_secret(cls, value: SecretStr) -> SecretStr:
+        """Recusa segredos curtos, que seriam fáceis de adivinhar por tentativa.
+
+        A chave de administração abre todas as rotas do restaurante, e o segredo
+        das sessões assina a identidade de cada visitante do widget.
+        """
+        if len(value.get_secret_value()) < MIN_SECRET_LENGTH:
+            raise ValueError(f"Deve ter pelo menos {MIN_SECRET_LENGTH} caracteres.")
+        return value
 
     @model_validator(mode="after")
     def fill_role_models(self) -> "Settings":

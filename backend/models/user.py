@@ -1,6 +1,6 @@
 from typing import TYPE_CHECKING
 
-from sqlalchemy import JSON, ForeignKey, String, UniqueConstraint
+from sqlalchemy import JSON, Boolean, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from data.database import Base
@@ -17,6 +17,10 @@ class User(TimestampMixin, Base):
     O `external_id` é o identificador do cliente no sistema do restaurante e só
     é único dentro do mesmo restaurante: dois restaurantes podem ter um cliente
     `cli-42` cada, sem relação entre eles.
+
+    `is_guest` marca o visitante anônimo criado pelo widget, que tem um
+    `external_id` gerado pelo servidor. Ele fica explícito no cadastro para a
+    auditoria e para o token do restaurante nunca resolver um convidado.
     """
 
     __tablename__ = "users"
@@ -32,6 +36,7 @@ class User(TimestampMixin, Base):
     external_id: Mapped[str] = mapped_column(String(128))
     name: Mapped[str] = mapped_column(String(120))
     restrictions: Mapped[list[str]] = mapped_column(JSON, default=list)
+    is_guest: Mapped[bool] = mapped_column(Boolean, default=False)
 
     restaurant: Mapped["Restaurant"] = relationship(back_populates="users")
     conversations: Mapped[list["Conversation"]] = relationship(

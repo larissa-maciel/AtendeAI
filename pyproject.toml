@@ -1,6 +1,6 @@
 [project]
 name = "atendeai"
-version = "0.7.0"
+version = "0.8.0"
 description = "Add your description here"
 readme = "README.md"
 authors = [
@@ -16,6 +16,7 @@ dependencies = [
     "langgraph>=1.2.24",
     "pillow>=13.0.0",
     "pydantic-settings>=2.0.0",
+    "pyjwt>=2.15.1",
     "pytesseract>=0.3.13",
     "python-dotenv>=1.0.0",
     "python-multipart>=0.0.34",

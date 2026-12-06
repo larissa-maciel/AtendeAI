@@ -19,7 +19,8 @@ from services.graph.schemas import ValidationResult
 from services.graph.utils.run_log import GRAPH_LOGGER_NAME
 from services.graph.utils.run_trail import RunTrailFormatter
 from services.ingestion.rag import DishIndexStore
-from tests.fakes import KeywordEmbeddings, ScriptedChatModel, ai_answer, ai_search
+from tests.api.widget_helpers import bearer, session_token
+from tests.fakes import KeywordEmbeddings, ScriptedChatModel, ai_answer, ai_search, sign_customer_token
 
 ANSWER = "Temos pudim de leite. Confirme os ingredientes com a equipe do restaurante."
 MESSAGE = "o que tem de sobremesa?"
@@ -27,7 +28,7 @@ MESSAGE = "o que tem de sobremesa?"
 
 @pytest.fixture
 def real_graph(app: FastAPI, tmp_path: Path) -> None:
-    """Troca o grafo de produção pelo grafo real com modelos falsos, que não repetem os dados do cliente."""
+    """Troca o grafo de produção pelo grafo real com modelos falsos, que não repetem os dados da cliente."""
     store = DishIndexStore(tmp_path / "indexes", KeywordEmbeddings())
 
     def build(db: DbSession) -> Runnable:
@@ -54,19 +55,15 @@ def trail_output() -> Iterator[io.StringIO]:
     logger.setLevel(previous_level)
 
 
-def register_ana(client: TestClient) -> tuple[int, str]:
-    """Cadastra o restaurante e a cliente Ana, com uma restrição, e devolve o restaurante e o `external_id`."""
-    restaurant_id = client.post("/restaurants", json={"name": "Cantina"}).json()["id"]
-    client.post(
-        f"/restaurants/{restaurant_id}/users",
-        json={"external_id": "cli-ana", "name": "Ana", "restrictions": ["sem lactose"]},
-    )
-    return restaurant_id, "cli-ana"
+def ana_session(widget_client: TestClient, cantina: dict) -> str:
+    """Abre a sessão da Ana com o token do restaurante, que traz o nome, o `external_id` e a restrição dela."""
+    token = sign_customer_token(cantina["widget_secret"], sub="cli-ana", name="Ana", restrictions=["sem lactose"])
+    return session_token(widget_client, cantina["widget_key"], token)
 
 
-def send(client: TestClient, restaurant_id: int, external_id: str):
-    """Envia a mensagem da cliente pela API."""
-    return client.post(f"/restaurants/{restaurant_id}/users/{external_id}/messages", json={"content": MESSAGE})
+def send(widget_client: TestClient, token: str):
+    """Envia a mensagem da Ana pelo widget."""
+    return widget_client.post("/widget/messages", json={"content": MESSAGE}, headers=bearer(token))
 
 
 def internal_user_id(session_factory: sessionmaker[Session], external_id: str) -> int:
@@ -76,26 +73,26 @@ def internal_user_id(session_factory: sessionmaker[Session], external_id: str) -
 
 
 def test_trail_never_contains_the_customer_identity_message_or_restrictions(
-    client: TestClient,
+    widget_client: TestClient,
+    cantina: dict,
     real_graph: None,
     trail_output: io.StringIO,
     session_factory: sessionmaker[Session],
 ) -> None:
-    restaurant_id, external_id = register_ana(client)
-
-    response = send(client, restaurant_id, external_id)
+    response = send(widget_client, ana_session(widget_client, cantina))
 
     trail = trail_output.getvalue()
     assert response.status_code == 201
     for forbidden in ("Ana", "cli-ana", "sem lactose", MESSAGE):
         assert forbidden not in trail
     opening = next(line for line in trail.splitlines() if "==> run started" in line)
-    assert f"user {internal_user_id(session_factory, external_id)}," in opening
+    assert f"user {internal_user_id(session_factory, 'cli-ana')}," in opening
     assert "<== run finished  APPROVED on attempt 1, 0 returns" in trail
 
 
 def test_failing_trail_formatter_does_not_change_the_answer(
-    client: TestClient,
+    widget_client: TestClient,
+    cantina: dict,
     real_graph: None,
     trail_output: io.StringIO,
     session_factory: sessionmaker[Session],
@@ -106,9 +103,8 @@ def test_failing_trail_formatter_does_not_change_the_answer(
         raise RuntimeError("falha ao montar a linha")
 
     monkeypatch.setattr(RunTrailFormatter, "render", broken_render)
-    restaurant_id, external_id = register_ana(client)
 
-    response = send(client, restaurant_id, external_id)
+    response = send(widget_client, ana_session(widget_client, cantina))
 
     assert response.status_code == 201
     assert response.json()["ai_message"] == ANSWER
@@ -119,7 +115,8 @@ def test_failing_trail_formatter_does_not_change_the_answer(
 
 def test_provider_failure_returns_503_and_the_trail_shows_where_it_failed(
     app: FastAPI,
-    client: TestClient,
+    widget_client: TestClient,
+    cantina: dict,
     trail_output: io.StringIO,
     session_factory: sessionmaker[Session],
     tmp_path: Path,
@@ -135,9 +132,8 @@ def test_provider_failure_returns_503_and_the_trail_shows_where_it_failed(
         return build_graph(ScriptedChatModel(responses=[ai_answer(ANSWER)]), RunnableLambda(unreachable), store, db)
 
     app.dependency_overrides[get_assistant_graph] = build
-    restaurant_id, external_id = register_ana(client)
 
-    response = send(client, restaurant_id, external_id)
+    response = send(widget_client, ana_session(widget_client, cantina))
 
     trail = trail_output.getvalue()
     assert response.status_code == 503

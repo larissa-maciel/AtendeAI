@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from schemas import RestrictionsUpdateRequest, UserCreateRequest
+from schemas import CustomerClaims, RestrictionsUpdateRequest
 from schemas.fields import normalize_restrictions
 
 
@@ -46,17 +46,16 @@ def test_20_restrictions_are_accepted() -> None:
     assert len(request.restrictions) == 20
 
 
-def test_user_without_restrictions_gets_empty_list() -> None:
-    """O cadastro sem restrições resulta em lista vazia."""
-    request = UserCreateRequest(external_id="cli-1", name="Ana")
-
-    assert request.restrictions == []
-
-
-@pytest.mark.parametrize("field", ["external_id", "name"])
-def test_blank_identity_fields_are_rejected(field: str) -> None:
-    """external_id e nome não podem ficar vazios."""
-    data = {"external_id": "cli-1", "name": "Ana", field: "   "}
+@pytest.mark.parametrize("field", ["sub", "name"])
+def test_blank_identity_fields_in_the_customer_token_are_rejected(field: str) -> None:
+    """O `external_id` (`sub`) e o nome que chegam no token do restaurante não podem ficar vazios."""
+    data = {"sub": "cli-1", "name": "Ana", "restrictions": [], "exp": 9999999999, field: "   "}
 
     with pytest.raises(ValidationError):
-        UserCreateRequest(**data)
+        CustomerClaims(**data)
+
+
+def test_customer_token_must_carry_the_restrictions() -> None:
+    """O token do restaurante precisa trazer a lista de restrições, mesmo vazia."""
+    with pytest.raises(ValidationError):
+        CustomerClaims(sub="cli-1", name="Ana", exp=9999999999)

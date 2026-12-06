@@ -1,6 +1,8 @@
 from collections.abc import Sequence
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import jwt
 from langchain_core.embeddings import Embeddings
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage
@@ -109,3 +111,27 @@ def ai_search(query: str, call_id: str = "call-1", **extra_args: Any) -> AIMessa
         content="",
         tool_calls=[{"name": "search_menu", "args": {"query": query, **extra_args}, "id": call_id}],
     )
+
+
+def sign_customer_token(
+    widget_secret: str,
+    sub: str = "cli-ana",
+    name: str = "Ana",
+    restrictions: list[str] | None = None,
+    expires_in: timedelta = timedelta(hours=1),
+    omit: Sequence[str] = (),
+) -> str:
+    """Assina o token do cliente logado como o backend do restaurante faria, com o segredo do widget dele.
+
+    `omit` lista as claims a tirar do token, para simular tokens sem `exp`,
+    sem `sub`, sem nome ou sem restrições.
+    """
+    claims: dict[str, Any] = {
+        "sub": sub,
+        "name": name,
+        "restrictions": ["sem lactose"] if restrictions is None else restrictions,
+        "exp": int((datetime.now(UTC) + expires_in).timestamp()),
+    }
+    for claim in omit:
+        claims.pop(claim)
+    return jwt.encode(claims, widget_secret, algorithm="HS256")

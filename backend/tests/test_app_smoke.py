@@ -22,3 +22,16 @@ def test_flat_conversation_and_message_routes_were_removed(client: TestClient) -
     assert "/conversations" not in paths
     assert "/conversations/{conversation_id}/messages" not in paths
     assert "/messages" not in paths
+
+
+def test_customer_and_conversation_routes_left_the_restaurant_api(client: TestClient) -> None:
+    """Clientes e conversas não são mais acessados por `/restaurants`: a conversa acontece só pelo widget."""
+    paths = client.get("/openapi.json").json()["paths"]
+
+    assert not [path for path in paths if path.startswith("/restaurants/{restaurant_id}/users")]
+    assert client.post("/restaurants/1/users", json={"external_id": "cli-42", "name": "Ana"}).status_code == 404
+    assert client.get("/restaurants/1/users/cli-42").status_code == 404
+    assert client.put("/restaurants/1/users/cli-42/restrictions", json={"restrictions": []}).status_code == 404
+    assert client.post("/restaurants/1/users/cli-42/messages", json={"content": "oi"}).status_code == 404
+    assert client.get("/restaurants/1/users/cli-42/conversations/1/messages").status_code == 404
+    assert "/widget/messages" in paths

@@ -48,3 +48,22 @@ def test_unknown_log_level_names_the_variable(monkeypatch: pytest.MonkeyPatch) -
         build_settings(monkeypatch, LOG_LEVEL="VERBOSO")
 
     assert "LOG_LEVEL" in str(error.value)
+
+
+@pytest.mark.parametrize("variable", ["ADMIN_API_KEY", "WIDGET_SESSION_SECRET"])
+def test_missing_secret_names_the_variable(monkeypatch: pytest.MonkeyPatch, variable: str) -> None:
+    monkeypatch.delenv(variable)
+
+    with pytest.raises(ValidationError) as error:
+        build_settings(monkeypatch)
+
+    assert variable in str(error.value)
+
+
+@pytest.mark.parametrize("variable", ["ADMIN_API_KEY", "WIDGET_SESSION_SECRET"])
+def test_short_secret_is_refused_without_showing_it(monkeypatch: pytest.MonkeyPatch, variable: str) -> None:
+    with pytest.raises(ValidationError) as error:
+        build_settings(monkeypatch, **{variable: "curta-demai"})
+
+    assert variable in str(error.value)
+    assert "curta-demai" not in str(error.value)

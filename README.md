@@ -9,8 +9,16 @@ as restrições alimentares cadastradas para o cliente.
 O caminho mais curto: só o Docker precisa estar instalado. O Tesseract com
 português, o PyTorch só CPU e o restante das dependências já vêm na imagem.
 
-    cp .env.example .env      # preencha GROQ_API_KEY
+    cp .env.example .env      # preencha GROQ_API_KEY, ADMIN_API_KEY e WIDGET_SESSION_SECRET
     docker compose up -d --wait
+
+`ADMIN_API_KEY` e `WIDGET_SESSION_SECRET` são segredos seus, com pelo menos 32
+caracteres e diferentes entre si. Gere cada um com:
+
+    python3 -c "import secrets; print(secrets.token_urlsafe(32))"
+
+Sem eles (ou com menos de 32 caracteres), a API não sobe: o erro cita a
+variável que falta, sem mostrar o valor.
 
 A API responde em <http://localhost:8000/docs> e `GET /health` devolve
 `{"status": "ok"}` quando ela está pronta.
@@ -24,13 +32,20 @@ A API responde em <http://localhost:8000/docs> e `GET /health` devolve
   continuam lá na próxima subida. **`docker compose down -v` apaga os volumes**:
   os dados somem e o modelo é baixado de novo.
 - **Reconstruir após mudar o código:** `docker compose up -d --build --wait`.
+- **Atualizando de uma versão anterior:** as tabelas nascem por `create_all`,
+  que não altera tabela existente. Quando uma versão acrescenta colunas (como
+  a 0.8.0, com as credenciais do widget), recrie o banco de desenvolvimento:
+  sem Docker, apague `backend/data/db.sqlite3`; no Docker, rode
+  `docker compose down` e `docker volume rm atendeai_data`. Esse comando
+  preserva o cache do modelo, que o `docker compose down -v` apagaria junto.
 - **Logs:** `docker compose logs -f backend`. O log do container é rotacionado
   (até 3 arquivos de 10 MB), porque traz o conteúdo das respostas do
   assistente; veja [Lendo a trilha de uma resposta](#lendo-a-trilha-de-uma-resposta).
 - **Porta e endereço:** `BACKEND_PORT` (padrão `8000`) e `BACKEND_HOST` (padrão
   `127.0.0.1`), no `.env`. Por padrão a porta só aceita conexões da própria
-  máquina, porque a API ainda não tem autenticação: **não mude `BACKEND_HOST`
-  para `0.0.0.0`** sem colocar algo na frente que controle o acesso.
+  máquina. A chave de administração protege as rotas do restaurante, mas não há
+  HTTPS nem limite de requisições: **não mude `BACKEND_HOST` para `0.0.0.0`**
+  sem colocar algo na frente que cuide disso.
 - **Um único processo servidor.** O SQLite e o índice em disco não foram feitos
   para várias réplicas; escalar exige antes trocar o banco.
 
@@ -49,7 +64,9 @@ A API responde em <http://localhost:8000/docs> e `GET /health` devolve
     cp .env.example .env
     uv sync
 
-Preencha `GROQ_API_KEY` no `.env` com a sua chave da Groq. O `uv sync` instala
+Preencha `GROQ_API_KEY` no `.env` com a sua chave da Groq, e `ADMIN_API_KEY` e
+`WIDGET_SESSION_SECRET` com valores gerados como mostrado em
+[Rodando com Docker](#rodando-com-docker). O `uv sync` instala
 o PyTorch só CPU, a partir do índice oficial do PyTorch, para não baixar os
 vários GB da versão com CUDA. Na primeira subida da API, o modelo de embedding
 é baixado do Hugging Face (cerca de 470 MB).
@@ -59,6 +76,8 @@ vários GB da versão com CUDA. Na primeira subida da API, o modelo de embedding
 | Variável | Padrão | Para que serve |
 | --- | --- | --- |
 | `GROQ_API_KEY` | — | Chave da API da Groq (obrigatória). `GROK_API_KEY` também é aceita. |
+| `ADMIN_API_KEY` | — | Chave de administração (obrigatória, mínimo de 32 caracteres), exigida no header `X-API-Key` das rotas de `/restaurants`. |
+| `WIDGET_SESSION_SECRET` | — | Segredo que assina as sessões do widget (obrigatório, mínimo de 32 caracteres). |
 | `GROQ_MODEL` | `openai/gpt-oss-20b` | Modelo usado por todos os papéis que não têm modelo próprio. |
 | `ASSISTANT_MODEL` | `GROQ_MODEL` | Modelo do assistente que conversa com o cliente. |
 | `VALIDATOR_MODEL` | `GROQ_MODEL` | Modelo do validador das restrições. |
@@ -73,6 +92,8 @@ vários GB da versão com CUDA. Na primeira subida da API, o modelo de embedding
 | `LOG_LEVEL` | `INFO` | Nível do log (`DEBUG`, `INFO`, `WARNING`, `ERROR` ou `CRITICAL`). A partir de `WARNING`, a trilha do assistente some, menos as falhas. |
 | `BACKEND_HOST` | `127.0.0.1` | Só no Docker: endereço da máquina em que a porta é publicada. |
 | `BACKEND_PORT` | `8000` | Só no Docker: porta da máquina em que a API responde. |
+| `WIDGET_HOST` | `127.0.0.1` | Só no Docker: endereço da máquina em que o container do widget é publicado. |
+| `WIDGET_PORT` | `8030` | Só no Docker: porta em que o script do widget e a página de demonstração respondem. |
 
 ## Rodando a API
 
@@ -97,15 +118,51 @@ teste usa um banco SQLite próprio em memória.
 
 O restaurante envia as fotos do cardápio e o sistema lê o texto (OCR), separa os
 pratos com um modelo de linguagem e deixa o cardápio pronto para o assistente
-consultar. Não há autenticação ainda: **não exponha a API publicamente**.
+consultar.
 
-Cadastre o restaurante e envie as fotos (de 1 a 10, na ordem das páginas):
+Todas as rotas de `/restaurants` exigem a chave de administração no header
+`X-API-Key`; sem ela, ou com outra, a resposta é `401`. **Incompatível** com as
+versões anteriores: quem chamava a API sem chave precisa passar a enviá-la. Nos
+exemplos, a chave vem da variável de shell `ADMIN_API_KEY`, com o mesmo valor
+do `.env`:
+
+    export ADMIN_API_KEY=...   # o mesmo valor do .env
+
+Cadastre o restaurante, informando as origens (esquema, host e porta) em que o
+widget dele vai rodar:
 
     curl -X POST http://localhost:8000/restaurants \
+      -H "X-API-Key: $ADMIN_API_KEY" \
       -H "Content-Type: application/json" \
-      -d '{"name": "Cantina da Praça"}'
+      -d '{"name": "Cantina da Praça", "widget_allowed_origins": ["https://cantinadapraca.com.br"]}'
+
+A resposta (`201`) traz o id e as credenciais do widget:
+
+    {"id": 1, "name": "Cantina da Praça", "widget_key": "rk_pub_...",
+     "widget_secret": "rk_sec_...", "widget_allowed_origins": ["https://cantinadapraca.com.br"]}
+
+- `widget_key` é pública: vai na tag do widget, no site do restaurante.
+- `widget_secret` fica com o backend do restaurante, que o usa para assinar o
+  token do cliente logado. **Ele só aparece nesta resposta**: guarde-o e nunca
+  o coloque no navegador.
+- `widget_allowed_origins` lista as origens em que o widget pode rodar; vazia,
+  nenhuma é aceita. Elas são guardadas como o navegador as manda: em
+  minúsculas, sem a barra final e sem a porta padrão (`:443` no `https`, `:80`
+  no `http`). Origem com caminho (`/cardapio`) ou com outro esquema é recusada
+  com `422`.
+
+Para trocar as origens depois (a lista inteira é substituída, e a resposta não
+traz o segredo):
+
+    curl -X PUT http://localhost:8000/restaurants/1/widget-origins \
+      -H "X-API-Key: $ADMIN_API_KEY" \
+      -H "Content-Type: application/json" \
+      -d '{"widget_allowed_origins": ["https://cantinadapraca.com.br", "http://localhost:8030"]}'
+
+Envie as fotos do cardápio (de 1 a 10, na ordem das páginas):
 
     curl -X POST http://localhost:8000/restaurants/1/menu \
+      -H "X-API-Key: $ADMIN_API_KEY" \
       -F "images=@cardapio-pagina-1.jpg" \
       -F "images=@cardapio-pagina-2.jpg"
 
@@ -120,7 +177,7 @@ restaurante conferir:
 
 Para ver o cardápio atual, paginado (`page` a partir de 1, `page_size` até 100):
 
-    curl "http://localhost:8000/restaurants/1/menu/dishes?page=1&page_size=20"
+    curl -H "X-API-Key: $ADMIN_API_KEY" "http://localhost:8000/restaurants/1/menu/dishes?page=1&page_size=20"
 
 Regras do envio:
 
@@ -149,20 +206,58 @@ Respostas de erro:
 
 ## Conversando com o assistente
 
-O cliente final conversa com um assistente que recomenda pratos do cardápio
-respeitando as restrições alimentares dele. O cliente é identificado pelo par
-restaurante + `external_id`: o `external_id` é o código dele no sistema do
-restaurante (o mesmo cliente pode ter o mesmo código em outro restaurante, sem
-conflito). O sistema não devolve nem pede o id interno do banco.
+O cliente final conversa com o assistente só pelas rotas do widget
+(`/widget/...`), que o navegador chama a partir do site do restaurante. Quem
+fala é decidido por uma sessão assinada pelo AtendeAI: o restaurante e o
+cliente vêm sempre dela, nunca do endereço nem do corpo da requisição.
+**Incompatível** com as versões anteriores: as rotas de clientes e de conversa
+em `/restaurants/{restaurant_id}/users/...` deixaram de existir.
 
-Cadastre o cliente com as restrições e converse (o restaurante precisa ter
-enviado o cardápio):
+**1. Abrir a sessão.** O widget manda a chave pública do restaurante. Toda
+rota do widget confere o header `Origin`, que o navegador manda sozinho; com
+`curl`, ele precisa ir explícito e estar entre as origens do restaurante:
 
-    curl -X POST http://localhost:8000/restaurants/1/users \
+    export WIDGET_KEY=rk_pub_...       # a widget_key do cadastro
+    export ORIGIN=http://localhost:8030
+
+    curl -X POST http://localhost:8000/widget/sessions \
+      -H "Origin: $ORIGIN" \
       -H "Content-Type: application/json" \
-      -d '{"external_id": "cliente-8841", "name": "Maria", "restrictions": ["glúten"]}'
+      -d "{\"restaurant_key\": \"$WIDGET_KEY\"}"
 
-    curl -X POST http://localhost:8000/restaurants/1/users/cliente-8841/messages \
+Sem `customer_token`, a sessão é de um **convidado**: um visitante anônimo,
+criado na hora, com o nome "Visitante" e sem restrições. Para um cliente
+**logado no site do restaurante**, o backend do restaurante assina um token
+com o `widget_secret` e o site o entrega ao widget, que o manda em
+`customer_token`. O token é um JWT HS256 com o `external_id` em `sub`, o nome,
+as restrições e a validade:
+
+    import jwt, datetime
+    token = jwt.encode(
+        {"sub": "cliente-8841", "name": "Maria", "restrictions": ["glúten"],
+         "exp": datetime.datetime.now(datetime.UTC) + datetime.timedelta(hours=1)},
+        WIDGET_SECRET, algorithm="HS256",
+    )
+
+Na primeira entrada, o cliente é criado no AtendeAI; nas seguintes, o nome e
+as restrições são atualizados a partir do token mais recente. Não há rota de
+cadastro de cliente: o cadastro vem do restaurante, assinado.
+
+A resposta (`201`) traz a sessão, o restaurante e o cliente:
+
+    {"restaurant_name": "Cantina da Praça",
+     "user": {"name": "Visitante", "restrictions": [], "is_guest": true},
+     "session_token": "eyJ...", "expires_at": "2026-12-12T18:00:00Z"}
+
+A sessão vale até 7 dias e nunca mais que o token do cliente logado.
+
+**2. Conversar.** Com a sessão em `Authorization: Bearer`:
+
+    export SESSION=eyJ...              # o session_token recebido
+
+    curl -X POST http://localhost:8000/widget/messages \
+      -H "Origin: $ORIGIN" \
+      -H "Authorization: Bearer $SESSION" \
       -H "Content-Type: application/json" \
       -d '{"content": "O que vocês têm de petisco?"}'
 
@@ -172,21 +267,22 @@ A resposta (`201`) traz a pergunta, a resposta entregue e o `conversation_id`:
      "ai_message": "...", "created_at": "2026-12-04T12:00:00"}
 
 A conversa nasce na primeira mensagem. Para continuar, envie o
-`conversation_id` recebido, e o assistente lembra das 10 últimas trocas:
+`conversation_id` recebido, e o assistente lembra das 10 últimas trocas. Para
+ver a conversa, paginada e em ordem cronológica:
 
-    curl -X POST http://localhost:8000/restaurants/1/users/cliente-8841/messages \
-      -H "Content-Type: application/json" \
-      -d '{"content": "e de sobremesa?", "conversation_id": 1}'
+    curl -H "Origin: $ORIGIN" -H "Authorization: Bearer $SESSION" \
+      "http://localhost:8000/widget/conversations/1/messages?page=1&page_size=20"
 
-Para ver a conversa, paginada e em ordem cronológica:
-
-    curl "http://localhost:8000/restaurants/1/users/cliente-8841/conversations/1/messages?page=1&page_size=20"
+**3. Cliente e restrições.** `GET /widget/me` devolve o restaurante e o cliente
+da sessão, com as restrições atuais. O convidado troca a lista inteira das
+dele com `PUT /widget/me/restrictions` (`{"restrictions": ["glúten"]}`); o
+cliente logado recebe `403`, porque as dele vêm do cadastro no restaurante.
 
 Regras da conversa:
 
-- As restrições vêm sempre do cadastro do cliente. O que ele escreve na
-  mensagem nunca as altera; para mudá-las, use
-  `PUT /restaurants/{restaurant_id}/users/{external_id}/restrictions`.
+- As restrições vêm sempre do cadastro: os botões do widget, para o
+  convidado, ou o token do restaurante, para o cliente logado. O que o cliente
+  escreve na mensagem nunca as altera.
 - Toda resposta passa por um validador que confere os pratos contra as
   restrições. Se a resposta for reprovada, o assistente tenta de novo, até 3
   vezes; na terceira reprovação o cliente recebe uma resposta segura fixa,
@@ -200,9 +296,80 @@ Respostas de erro:
 
 | Status | Quando |
 | --- | --- |
-| `404` | O restaurante ou o cliente não existe, ou a conversa não é desse cliente. |
-| `422` | Mensagem vazia ou com mais de 2000 caracteres. |
+| `401` | Chave do widget, token do cliente ou sessão inválidos ou expirados. A mensagem não diz qual parte falhou. |
+| `403` | A página não está numa origem permitida do restaurante, ou o cliente logado tentou trocar as restrições. |
+| `404` | A conversa não existe ou não é do cliente da sessão. |
+| `422` | Mensagem vazia ou com mais de 2000 caracteres, ou restrições fora do formato. |
 | `503` | A Groq está indisponível; nada foi gravado. |
+
+## Widget e página de demonstração
+
+A pasta `widget/` tem o chat que o restaurante coloca no próprio site
+(`atendeai-widget.js`, um arquivo de JavaScript sem build) e uma página
+estática de restaurante para testá-lo (`widget/demo/`). O compose sobe um
+container que serve os dois em <http://localhost:8030>, no papel da CDN.
+
+![Página de demonstração da Cantina da Nonna com o widget aberto: o visitante marcou "sem glúten", perguntou "tem massa?" e o assistente respondeu que não há massa sem glúten e sugeriu a Salada verde da horta](widget/demo.png)
+
+**Instalação num site.** O restaurante cola uma tag com a chave pública do
+widget dele (a `widget_key` do cadastro) e o endereço da API:
+
+    <script src="https://cdn.exemplo.com/atendeai-widget.js"
+            data-restaurant-key="rk_pub_..."
+            data-api-url="https://api.exemplo.com" defer></script>
+
+O site precisa estar entre as `widget_allowed_origins` do restaurante. Quando
+o cliente entra no site, a página chama `AtendeAI.identify(token)` com o token
+assinado pelo backend do restaurante (veja
+[Conversando com o assistente](#conversando-com-o-assistente)); quando ele
+sai, `AtendeAI.logout()`.
+
+**Roteiro da demonstração, do zero:**
+
+1. Preencha no `.env` a `GROQ_API_KEY`, a `ADMIN_API_KEY` e o
+   `WIDGET_SESSION_SECRET` (veja [Rodando com Docker](#rodando-com-docker)).
+2. Se houver um banco de uma versão anterior, recrie-o, preservando o cache do
+   modelo:
+
+       docker compose down
+       docker volume rm atendeai_data
+
+3. Suba a API e o widget:
+
+       docker compose up -d --build --wait
+
+4. Crie a Cantina da Nonna (cardápio fixo, sem OCR nem Groq) e gere a
+   configuração da página, com os tokens dos clientes de teste:
+
+       docker compose exec -T backend python -m scripts.seed_demo > widget/demo/demo-config.js
+
+   O `-T` é obrigatório: sem ele, o andamento do seed se mistura ao arquivo.
+
+5. Reconstrua o widget, para a imagem levar a configuração:
+
+       docker compose up -d --build widget
+
+6. Abra <http://localhost:8030/demo/>.
+
+Na página, o chat abre como visitante, que marca as restrições nos botões. O
+seletor "Entrar como…" do cabeçalho faz o papel do login do site: Ana ("sem
+lactose"), Bruno ("alergia a amendoim") e Carla ("vegetariano") entram com as
+restrições do token, só para leitura. Recarregar a página mantém a conversa.
+
+Cuidados:
+
+- **Abra pelo endereço `http://`, nunca como arquivo (`file://`)**: o
+  navegador manda `Origin: null`, e a Cantina só aceita
+  `http://localhost:8030`.
+- **A tag da página aponta para a API em `http://localhost:8000`.** Se o
+  `BACKEND_PORT` for outro, edite o `data-api-url` em `widget/demo/index.html`
+  e reconstrua o widget.
+- **O `demo-config.js` só vale para o banco que o gerou** e fica fora do git.
+  Rode o seed de novo depois de recriar o banco ou quando os tokens vencerem,
+  em 30 dias. Rodar mais de uma vez não duplica nada.
+- **Sem Docker:** com a API rodando, gere a configuração com
+  `cd backend && uv run python -m scripts.seed_demo > ../widget/demo/demo-config.js`
+  e sirva a pasta com `python3 -m http.server 8030 --bind 127.0.0.1 -d widget`.
 
 ## Lendo a trilha de uma resposta
 

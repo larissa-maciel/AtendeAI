@@ -1,28 +1,9 @@
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel
 
-from schemas.fields import DisplayName, ExternalId, Restrictions
-
-
-class UserCreateRequest(BaseModel):
-    """Dados para cadastrar um cliente dentro de um restaurante."""
-
-    external_id: ExternalId
-    name: DisplayName
-    restrictions: Restrictions = Field(default_factory=list)
+from schemas.fields import Restrictions
 
 
 class RestrictionsUpdateRequest(BaseModel):
-    """Lista completa de restrições que substitui a atual do cliente."""
+    """Lista completa de restrições que substitui a atual do convidado do widget."""
 
     restrictions: Restrictions
-
-
-class UserResponse(BaseModel):
-    """Cliente de um restaurante, com as restrições atuais."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-    restaurant_id: int
-    external_id: str
-    name: str
-    restrictions: list[str]

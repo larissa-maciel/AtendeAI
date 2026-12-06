@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cantina da Nonna</title>
+  <style>
+    :root { --tomate: #b23a2b; --manjericao: #2f5d3a; --creme: #fbf6ee; --tinta: #2b2521; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Georgia, "Times New Roman", serif; color: var(--tinta); background: var(--creme); }
+    header { background: var(--tinta); color: #fff; }
+    .bar { max-width: 1080px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+    .logo { font-size: 24px; font-weight: bold; letter-spacing: .5px; }
+    .logo span { color: #f4b740; }
+    nav { display: flex; gap: 18px; font-family: system-ui, sans-serif; font-size: 14px; }
+    nav a { color: #e9e2d6; text-decoration: none; }
+    .login { margin-left: auto; font-family: system-ui, sans-serif; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+    .login select { padding: 6px 8px; border-radius: 6px; border: 0; font-size: 14px; }
+    .hero { background: linear-gradient(120deg, var(--tomate), #7d2318); color: #fff; }
+    .hero div { max-width: 1080px; margin: 0 auto; padding: 72px 24px; }
+    .hero h1 { margin: 0 0 12px; font-size: 44px; }
+    .hero p { margin: 0; font-size: 19px; max-width: 560px; line-height: 1.5; }
+    main { max-width: 1080px; margin: 0 auto; padding: 40px 24px 80px; }
+    h2 { font-size: 28px; margin: 40px 0 16px; color: var(--manjericao); }
+    .dishes { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+    .dish { background: #fff; border-radius: 12px; padding: 18px; box-shadow: 0 2px 8px rgba(0, 0, 0, .06); }
+    .dish h3 { margin: 0 0 6px; font-size: 19px; }
+    .dish p { margin: 0; font-family: system-ui, sans-serif; font-size: 14px; color: #5b524b; line-height: 1.45; }
+    .dish strong { display: block; margin-top: 10px; color: var(--tomate); font-family: system-ui, sans-serif; }
+    .info { font-family: system-ui, sans-serif; line-height: 1.6; }
+    .install { font-family: system-ui, sans-serif; background: #fff; border-radius: 12px; padding: 18px; }
+    .install p { margin: 0 0 10px; line-height: 1.5; }
+    pre { background: var(--tinta); color: #f3ede4; padding: 14px; border-radius: 8px; overflow-x: auto; font-size: 13px; white-space: pre-wrap; word-break: break-all; }
+    .missing { font-family: system-ui, sans-serif; background: #fff4dc; border: 1px solid #f4b740; border-radius: 12px; padding: 18px; margin-top: 24px; line-height: 1.5; }
+    .missing[hidden] { display: none; }
+    footer { background: var(--tinta); color: #c9c0b4; font-family: system-ui, sans-serif; font-size: 13px; text-align: center; padding: 24px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <div class="logo">Cantina da <span>Nonna</span></div>
+      <nav>
+        <a href="#cardapio">Cardápio</a>
+        <a href="#visite">Visite</a>
+        <a href="#instalar">Como instalar o chat</a>
+      </nav>
+      <label class="login">
+        Entrar como…
+        <select id="login" disabled>
+          <option value="">Visitante (sem login)</option>
+        </select>
+      </label>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div>
+      <h1>Massa fresca, molho de domingo.</h1>
+      <p>Receitas da nonna desde 1962. Tem alguma restrição alimentar? Pergunte ao nosso assistente no canto da tela.</p>
+    </div>
+  </section>
+
+  <main>
+    <section id="missing" class="missing" hidden>
+      <strong>A demonstração ainda não foi configurada.</strong>
+      <p>Gere a configuração da página com o seed, que cria a Cantina da Nonna no banco e os tokens dos clientes de teste, e reconstrua o container do widget:</p>
+      <pre>docker compose exec -T backend python -m scripts.seed_demo &gt; widget/demo/demo-config.js
+docker compose up -d --build widget</pre>
+    </section>
+
+    <h2 id="cardapio">Destaques do cardápio</h2>
+    <div class="dishes">
+      <article class="dish">
+        <h3>Lasanha à bolonhesa</h3>
+        <p>Camadas de massa com molho de carne e queijo gratinado.</p>
+        <strong>R$ 58,00</strong>
+      </article>
+      <article class="dish">
+        <h3>Risoto de abóbora</h3>
+        <p>Arroz arbóreo com abóbora assada e sálvia, finalizado no azeite.</p>
+        <strong>R$ 54,00</strong>
+      </article>
+      <article class="dish">
+        <h3>Nhoque de batata ao sugo</h3>
+        <p>Nhoque feito na casa, com molho de tomate e manjericão.</p>
+        <strong>R$ 48,00</strong>
+      </article>
+      <article class="dish">
+        <h3>Tiramisù</h3>
+        <p>Biscoito embebido em café com creme de mascarpone e cacau.</p>
+        <strong>R$ 32,00</strong>
+      </article>
+    </div>
+
+    <h2 id="visite">Visite</h2>
+    <div class="info">
+      Rua das Oliveiras, 120 · Bela Vista<br>
+      Terça a domingo, das 12h às 23h
+    </div>
+
+    <h2 id="instalar">Como instalar o chat</h2>
+    <div class="install">
+      <p>O restaurante cola uma única tag no próprio site, com a chave pública do widget. É a mesma tag que esta página traz no fim do HTML:</p>
+      <pre>&lt;script src="http://localhost:8030/atendeai-widget.js"
+        data-restaurant-key="rk_pub_demo_cantina_da_nonna"
+        data-api-url="http://localhost:8000" defer&gt;&lt;/script&gt;</pre>
+      <p>Para um cliente logado, o backend do restaurante assina um token com o segredo do widget e a página chama <code>AtendeAI.identify(token)</code>; ao sair, <code>AtendeAI.logout()</code>. Aqui, o seletor "Entrar como…" faz esse papel, com os tokens de teste que o seed gera em <code>demo-config.js</code>.</p>
+    </div>
+  </main>
+
+  <footer>Cantina da Nonna é um restaurante fictício, feito para demonstrar o widget do AtendeAI.</footer>
+
+  <script src="demo-config.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      const SELECTION_KEY = "atendeai-demo:customer";
+      const config = window.ATENDEAI_DEMO;
+      const select = document.getElementById("login");
+
+      /**
+       * Aplica a escolha do seletor: entra como o cliente de teste ou volta a ser visitante.
+       */
+      function applySelection(index) {
+        if (!window.AtendeAI) {
+          return;
+        }
+        const customer = config.customers[index];
+        if (customer) {
+          window.AtendeAI.identify(customer.token);
+        } else {
+          window.AtendeAI.logout();
+        }
+      }
+
+      if (!config) {
+        document.getElementById("missing").hidden = false;
+        return;
+      }
+
+      config.customers.forEach(function (customer, index) {
+        const option = document.createElement("option");
+        option.value = String(index);
+        option.textContent = customer.label;
+        select.appendChild(option);
+      });
+      select.value = sessionStorage.getItem(SELECTION_KEY) || "";
+      select.disabled = false;
+      select.addEventListener("change", function () {
+        sessionStorage.setItem(SELECTION_KEY, select.value);
+        applySelection(select.value === "" ? -1 : Number(select.value));
+      });
+      window.addEventListener("atendeai:ready", function () {
+        if (select.value !== "") {
+          applySelection(Number(select.value));
+        }
+      });
+    })();
+  </script>
+  <script src="http://localhost:8030/atendeai-widget.js"
+          data-restaurant-key="rk_pub_demo_cantina_da_nonna"
+          data-api-url="http://localhost:8000" defer></script>
+</body>
+</html>
