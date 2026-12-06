@@ -1,0 +1,107 @@
+[
+  {
+    "name": "Bruschetta de tomate",
+    "description": "Fatias de pão italiano tostado com tomate fresco e manjericão.",
+    "ingredients": ["pão italiano", "tomate", "manjericão", "alho", "azeite"],
+    "price": "28.00",
+    "category": "Entradas"
+  },
+  {
+    "name": "Burrata com tomate-cereja",
+    "description": "Burrata cremosa servida com tomate-cereja e rúcula.",
+    "ingredients": ["burrata", "tomate-cereja", "rúcula", "azeite"],
+    "price": "42.00",
+    "category": "Entradas"
+  },
+  {
+    "name": "Salada verde da horta",
+    "description": "Folhas da estação com pepino e tomate, temperadas com azeite e limão.",
+    "ingredients": ["alface", "rúcula", "pepino", "tomate", "azeite", "limão"],
+    "price": "26.00",
+    "category": "Entradas"
+  },
+  {
+    "name": "Camarão ao alho",
+    "description": "Camarões salteados no azeite com alho e salsinha.",
+    "ingredients": ["camarão", "alho", "azeite", "salsinha"],
+    "price": "49.00",
+    "category": "Entradas"
+  },
+  {
+    "name": "Lasanha à bolonhesa",
+    "description": "Camadas de massa com molho de carne e queijo gratinado.",
+    "ingredients": ["massa de trigo", "carne moída", "molho de tomate", "muçarela", "parmesão"],
+    "price": "58.00",
+    "category": "Principais"
+  },
+  {
+    "name": "Espaguete ao pesto",
+    "description": "Espaguete com pesto de manjericão e parmesão.",
+    "ingredients": ["espaguete de trigo", "manjericão", "pinoli", "parmesão", "alho", "azeite"],
+    "price": "52.00",
+    "category": "Principais"
+  },
+  {
+    "name": "Nhoque de batata ao sugo",
+    "description": "Nhoque de batata feito na casa, com molho de tomate e manjericão.",
+    "ingredients": ["batata", "farinha de trigo", "ovo", "molho de tomate", "manjericão"],
+    "price": "48.00",
+    "category": "Principais"
+  },
+  {
+    "name": "Risoto de cogumelos",
+    "description": "Arroz arbóreo cremoso com cogumelos frescos.",
+    "ingredients": ["arroz arbóreo", "cogumelos", "cebola", "caldo de legumes", "manteiga", "parmesão"],
+    "price": "56.00",
+    "category": "Principais"
+  },
+  {
+    "name": "Risoto de abóbora",
+    "description": "Arroz arbóreo com abóbora assada e sálvia, finalizado no azeite.",
+    "ingredients": ["arroz arbóreo", "abóbora", "cebola", "caldo de legumes", "azeite", "sálvia"],
+    "price": "54.00",
+    "category": "Principais"
+  },
+  {
+    "name": "Polenta com ragu de cogumelos",
+    "description": "Polenta mole com ragu de cogumelos e tomate.",
+    "ingredients": ["fubá", "cogumelos", "tomate", "cebola", "azeite"],
+    "price": "46.00",
+    "category": "Principais"
+  },
+  {
+    "name": "Frango grelhado com legumes",
+    "description": "Peito de frango grelhado com legumes assados e alecrim.",
+    "ingredients": ["peito de frango", "abobrinha", "cenoura", "batata", "azeite", "alecrim"],
+    "price": "49.00",
+    "category": "Principais"
+  },
+  {
+    "name": "Tiramisù",
+    "description": "Biscoito embebido em café com creme de mascarpone e cacau.",
+    "ingredients": ["biscoito champanhe", "café", "mascarpone", "ovo", "açúcar", "cacau"],
+    "price": "32.00",
+    "category": "Sobremesas"
+  },
+  {
+    "name": "Panna cotta com frutas vermelhas",
+    "description": "Creme cozido italiano com calda de frutas vermelhas.",
+    "ingredients": ["creme de leite", "leite", "açúcar", "gelatina", "frutas vermelhas"],
+    "price": "29.00",
+    "category": "Sobremesas"
+  },
+  {
+    "name": "Gelato de amendoim",
+    "description": "Sorvete artesanal de amendoim torrado.",
+    "ingredients": ["leite", "creme de leite", "amendoim", "açúcar"],
+    "price": "26.00",
+    "category": "Sobremesas"
+  },
+  {
+    "name": "Sorbet de limão siciliano",
+    "description": "Sorbet refrescante de limão siciliano, sem leite.",
+    "ingredients": ["limão siciliano", "açúcar", "água"],
+    "price": "22.00",
+    "category": "Sobremesas"
+  }
+]
