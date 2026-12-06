@@ -225,15 +225,20 @@ widget/
   - A imagem sem privilégio roda o nginx com um usuário comum, como o backend.
   - A configuração padrão do nginx já serve os arquivos estáticos, e por isso não há `nginx.conf` próprio.
 - **Página demo:**
-  - Ela carrega `demo-config.js` (`window.ATENDEAI_DEMO = { apiUrl, restaurantKey, customers }`) e só então insere a tag do widget com os `data-*`, porque a chave muda a cada instalação.
-  - Uma seção "Como instalar" mostra a tag estática equivalente, que é o que um restaurante real colaria.
-  - O seletor "Entrar como…" chama `AtendeAI.identify` ou `AtendeAI.logout` e guarda a escolha no `sessionStorage` da página.
+  - A tag do widget fica escrita no próprio HTML, igual à que um restaurante real colaria: `data-restaurant-key="rk_pub_demo_cantina_da_nonna"` e `data-api-url="http://localhost:8000"`. Para isso, o seed grava uma chave pública fixa na Cantina (ver Seed). Se o backend rodar em outra porta, o `data-api-url` da página precisa ser editado.
+  - Ela carrega `demo-config.js` (`window.ATENDEAI_DEMO = { customers }`) só para o seletor "Entrar como…": os tokens dependem do segredo sorteado para a Cantina em cada banco e não podem ficar no HTML.
+  - Uma seção "Como instalar" mostra a mesma tag como texto.
+  - O seletor "Entrar como…" chama `AtendeAI.identify` ou `AtendeAI.logout` e guarda a escolha no `sessionStorage` da página; ao recarregar, a escolha é reaplicada quando o widget avisa que está pronto (`atendeai:ready`).
   - Sem o config, a página mostra o comando do seed.
+  - Alternativa descartada: o widget aceitar a configuração também por uma variável global definida pelo `demo-config.js`. A tag ficaria sem a chave, e o widget ganharia um segundo jeito de ser configurado só por causa da demonstração.
 - **Seed:**
   - O arquivo é `backend/scripts/seed_demo.py`, e os dados fixos (cardápio em JSON e clientes) ficam em `backend/scripts/demo/`.
-  - Ele roda no container do backend, que já tem o banco e o modelo de embedding: `docker compose exec backend python scripts/seed_demo.py > widget/demo/demo-config.js`.
+  - Ele roda no container do backend, que já tem o banco e o modelo de embedding: `docker compose exec -T backend python -m scripts.seed_demo > widget/demo/demo-config.js`.
+    - `-m` faz o Python incluir a pasta atual (`backend/`) nos imports, como os outros scripts fazem com `PYTHONPATH=.`.
+    - `-T` impede o `docker compose exec` de abrir um terminal virtual, que juntaria a saída de erro (o andamento e as mensagens do modelo) à saída padrão redirecionada para o arquivo.
   - Escreve os pratos pelos repositories e reconstrói o índice com o `DishIndexStore` real. Não há rota que crie pratos a partir de JSON, e o envio por foto chamaria OCR e Groq.
-  - Localiza a "Cantina da Nonna" pelo nome e a atualiza: origens e cardápio (substituição), sem duplicar nada.
+  - Localiza a "Cantina da Nonna" pelo nome e a atualiza: chave pública, origens e cardápio (substituição), sem duplicar nada.
+  - A chave pública da Cantina é fixa (`rk_pub_demo_cantina_da_nonna`), ao contrário da dos restaurantes cadastrados pela API, para a página trazer a tag escrita no HTML. Não abre brecha: a chave pública é pública por natureza e a Cantina só aceita a origem da demonstração. O segredo do widget continua sorteado e só no banco.
   - Ele faz o papel do backend do restaurante: assina os `customer_token` de 30 dias com o `widget_secret`, cada um com `sub`, `name` e `restrictions` do cliente de teste.
   - Não cria clientes: a Ana, o Bruno e a Carla nascem na primeira entrada pelo widget, como os clientes de um restaurante real.
   - Só o seed **emite** tokens de cliente. O backend apenas os verifica, e por isso a geração fica no script, não em `services/`.
@@ -247,6 +252,7 @@ Segue a regra de um arquivo por responsabilidade, com `__init__.py` reexportando
 
 - **core:**
   - `admin_auth.py`: dependência da chave de administração;
+  - `credentials.py`: gera a chave e o segredo do widget. Fica em `core/`, e não em `services/widget/`, porque é o valor padrão das colunas do `Restaurant`: todo restaurante nasce com credenciais, inclusive os criados pelos scripts e testes, e o `models/` não passa a depender de `services/`;
   - `cors.py`: CORS por prefixo;
   - `exceptions.py`: `UnauthorizedError` (401) e `ForbiddenError` (403);
   - `settings.py`: os segredos novos.
@@ -260,13 +266,12 @@ Segue a regra de um arquivo por responsabilidade, com `__init__.py` reexportando
   - `restaurant.py`: busca por `widget_key`;
   - `user.py`: busca por `external_id` dentro do restaurante e inserção.
 - **services/widget/**:
-  - `credentials.py`: gera a chave e o segredo;
   - `origins.py`: normaliza e compara origens;
   - `customer_tokens.py`: verifica o token do restaurante e valida as claims;
   - `customers.py`: cria ou atualiza o cliente a partir das claims, recusando o `sub` de um convidado;
   - `session_tokens.py`: emite e verifica a sessão;
   - `guests.py`: cria o convidado.
-- **controllers:** `widget_session.py` (sessão, consulta e restrições) e `widget_message.py` (mensagem e histórico, delegando ao `MessageController`).
+- **controllers:** `widget_session.py` (sessão, consulta e restrições). Mensagem e histórico não ganham controller próprio: as rotas do widget chamam o `MessageController` direto, com o cliente da sessão, porque um controller do widget só repassaria a chamada.
 - **routes:**
   - `widget_session.py` e `widget_message.py`;
   - `widget_dependencies.py`: resolução da sessão e checagem de origem. Fica separada de `dependencies.py` para não misturar as duas superfícies.
@@ -281,7 +286,7 @@ Segue a regra de um arquivo por responsabilidade, com `__init__.py` reexportando
   - um `widget_client` manda o `Origin` permitido.
 - **Tokens nos testes:** os de cliente são assinados com `jwt.encode` direto nos testes, que fazem o papel do restaurante, com `sub`, `name` e `restrictions`. O grafo continua falso, como nos testes de mensagem atuais.
 - **Testes que saem:** `tests/api/test_users_api.py`, `tests/api/test_messages_api.py` e `tests/api/test_message_logging_api.py` saem com as rotas. Os casos que continuam valendo migram para os testes do widget antes da remoção, inclusive os da trilha do log (spec `assistant-logging`), que hoje entram pela rota de mensagem por `external_id`. No widget, a garantia de que nome, `external_id`, mensagem e lista de restrições nunca entram na trilha passa a ser testada com o cliente identificado pelo token, que é justamente quem traz esses dados.
-- **Script:** `node --test widget/tests/` cobre a renderização (negrito, listas, quebras de linha, texto com cara de HTML).
+- **Script:** `node --test "widget/tests/*.test.js"` cobre a renderização (negrito, listas, quebras de linha, texto com cara de HTML).
 - **Ponta a ponta:** verificação manual dos cenários de `chat-widget` com a demo no navegador, com chamadas reais à Groq.
 
 ## Risks / Trade-offs

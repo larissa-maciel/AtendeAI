@@ -126,7 +126,11 @@ O `docker compose up` MUST subir também um container que serve o arquivo do wid
 - **THEN** ele não é `root`
 
 ### Requirement: Página de demonstração
-A página de demonstração MUST simular o site estático de um restaurante e carregar o widget pela tag `<script>`. O cabeçalho MUST ter um seletor "Entrar como…" com "Visitante" e os clientes de teste, que chama `AtendeAI.identify` ou `AtendeAI.logout`. Sem a configuração gerada pelo seed, MUST explicar como gerá-la.
+A página de demonstração MUST simular o site estático de um restaurante e carregar o widget por uma tag `<script>` escrita no próprio HTML, com a chave pública da Cantina da Nonna e o endereço da API, como um restaurante real a colaria. O cabeçalho MUST ter um seletor "Entrar como…" com "Visitante" e os clientes de teste, que chama `AtendeAI.identify` ou `AtendeAI.logout`. Sem a configuração do seed, MUST explicar como gerá-la.
+
+#### Scenario: Tag escrita no HTML
+- **WHEN** o HTML da página de demonstração é lido
+- **THEN** ele traz a tag do widget com `data-restaurant-key="rk_pub_demo_cantina_da_nonna"` e `data-api-url`, sem depender de script para montá-la
 
 #### Scenario: Entrar como cliente de teste
 - **WHEN** a pessoa escolhe "Bruno (alergia a amendoim)" no seletor
@@ -138,16 +142,16 @@ A página de demonstração MUST simular o site estático de um restaurante e ca
 - **THEN** ela mostra o comando que gera a configuração, em vez de um widget quebrado
 
 ### Requirement: Seed da demonstração
-O seed MUST criar ou atualizar a Cantina da Nonna, com a origem `http://localhost:8030` e o cardápio de um arquivo fixo, sem OCR nem LLM. Ele MUST imprimir a configuração da página, com a chave pública e um token de 30 dias para cada cliente de teste, com nome e restrições: `cli-ana` ("sem lactose"), `cli-bruno` ("alergia a amendoim") e `cli-carla` ("vegetariano"). Rodar de novo MUST NOT duplicar dados.
+O seed MUST criar ou atualizar a Cantina da Nonna, com a chave pública fixa `rk_pub_demo_cantina_da_nonna`, a origem `http://localhost:8030` e o cardápio de um arquivo fixo, sem OCR nem LLM. Ele MUST imprimir a configuração da página com um token de 30 dias, com nome e restrições, para `cli-ana` ("sem lactose"), `cli-bruno` ("alergia a amendoim") e `cli-carla` ("vegetariano"). Rodar de novo MUST NOT duplicar dados.
 
 #### Scenario: Primeira execução
 - **WHEN** o seed roda num banco sem a Cantina da Nonna
-- **THEN** o restaurante e o cardápio pesquisável passam a existir
-- **AND** a saída é a configuração da página, com a chave pública e os três tokens, cada um com o nome e as restrições do cliente
+- **THEN** o restaurante, com a chave `rk_pub_demo_cantina_da_nonna`, e o cardápio pesquisável passam a existir
+- **AND** a saída é a configuração da página, com os três tokens, cada um com o nome e as restrições do cliente
 
 #### Scenario: Segunda execução
 - **WHEN** o seed roda de novo
-- **THEN** continua existindo uma única Cantina da Nonna, com o mesmo cardápio
+- **THEN** continua existindo uma única Cantina da Nonna, com a mesma chave, o mesmo segredo e o mesmo cardápio
 
 #### Scenario: Saída sem segredos
 - **WHEN** a saída do seed é inspecionada
