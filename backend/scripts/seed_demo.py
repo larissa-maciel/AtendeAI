@@ -14,22 +14,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     A saída padrão recebe só o JavaScript, para poder ser redirecionada direto
     para `widget/demo/demo-config.js`; o andamento vai para a saída de erro.
     """
-    parser = argparse.ArgumentParser(
-        description="Cria ou atualiza o restaurante da demonstração do widget e imprime o demo-config.js."
-    )
-    parser.add_argument(
-        "--api-url",
-        default="http://localhost:8000",
-        help="Endereço da API que o navegador da demonstração vai chamar (padrão: http://localhost:8000).",
-    )
-    args = parser.parse_args(argv)
+    argparse.ArgumentParser(
+        description=(
+            "Cria ou atualiza o restaurante da demonstração do widget e imprime o demo-config.js, "
+            "com os tokens dos clientes de teste."
+        )
+    ).parse_args(argv)
     Base.metadata.create_all(bind=engine)
     print("Carregando o modelo de embedding...", file=sys.stderr)
     store = DishIndexStore(settings.indexes_dir, build_embeddings())
     with SessionLocal() as db:
         restaurant = seed_restaurant(db, store)
         print(f"{DEMO_RESTAURANT_NAME} pronta: restaurante {restaurant.id}, cardápio indexado.", file=sys.stderr)
-        sys.stdout.write(render_demo_config(restaurant, args.api_url))
+        sys.stdout.write(render_demo_config(restaurant))
     return 0
 
 

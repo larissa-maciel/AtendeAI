@@ -14,6 +14,7 @@ from scripts.demo.customers import DEMO_CUSTOMERS, DemoCustomer
 from services.ingestion.rag import DishIndexStore
 
 DEMO_RESTAURANT_NAME = "Cantina da Nonna"
+DEMO_WIDGET_KEY = "rk_pub_demo_cantina_da_nonna"
 DEMO_ORIGINS = ("http://localhost:8030",)
 CUSTOMER_TOKEN_LIFETIME = timedelta(days=30)
 MENU_FILE = Path(__file__).with_name("cantina_menu.json")
@@ -36,18 +37,24 @@ def load_menu() -> list[Dish]:
 
 
 def seed_restaurant(db: Session, store: DishIndexStore) -> Restaurant:
-    """Cria ou atualiza a Cantina da Nonna, com a origem da demonstração, o cardápio fixo e o índice de busca.
+    """Cria ou atualiza a Cantina da Nonna, com a chave fixa, a origem da demonstração, o cardápio e o índice de busca.
 
     O restaurante é encontrado pelo nome, para rodar o seed de novo não
-    duplicar nada: as origens são regravadas, o cardápio é substituído e o
-    índice é reconstruído. A chave e o segredo do widget nascem com o
-    restaurante e não mudam entre execuções. O cardápio vem de um arquivo,
-    sem OCR nem LLM, para a demonstração não depender da Groq para existir.
+    duplicar nada: a chave e as origens são regravadas, o cardápio é
+    substituído e o índice é reconstruído. O cardápio vem de um arquivo, sem
+    OCR nem LLM, para a demonstração não depender da Groq para existir.
+
+    A chave pública da Cantina é fixa, ao contrário da dos restaurantes
+    cadastrados pela API, para a página de demonstração trazer a tag do
+    widget escrita no HTML, como um restaurante real a colaria. A chave é
+    pública de qualquer forma, e a Cantina só aceita a origem da demonstração.
+    O segredo do widget continua sorteado e só no banco.
     """
     statement = select(Restaurant).where(Restaurant.name == DEMO_RESTAURANT_NAME).order_by(Restaurant.id)
     restaurant = db.scalars(statement).first()
     if restaurant is None:
         restaurant = RestaurantRepository.add(db, Restaurant(name=DEMO_RESTAURANT_NAME))
+    restaurant.widget_key = DEMO_WIDGET_KEY
     restaurant.widget_allowed_origins = list(DEMO_ORIGINS)
     dishes = DishRepository.replace_for_restaurant(db, restaurant.id, load_menu())
     db.commit()
@@ -73,20 +80,18 @@ def sign_customer_token(restaurant: Restaurant, customer: DemoCustomer, now: dat
 
 def render_demo_config(
     restaurant: Restaurant,
-    api_url: str,
     customers: Sequence[DemoCustomer] = DEMO_CUSTOMERS,
     now: datetime | None = None,
 ) -> str:
-    """Monta o `demo-config.js` da página de demonstração: a chave pública, o endereço da API e os tokens.
+    """Monta o `demo-config.js` da página de demonstração: os tokens dos clientes de teste para o "Entrar como…".
 
-    Só leva o que a página precisa e pode ver: o segredo do widget fica no
-    banco, como num restaurante real ficaria no backend dele.
+    A chave pública e o endereço da API ficam na tag do widget, escrita no
+    HTML. O arquivo leva só os tokens, que dependem do segredo sorteado para
+    a Cantina neste banco; o segredo em si fica no banco, como num
+    restaurante real ficaria no backend dele.
     """
     moment = now or datetime.now(UTC)
     config = {
-        "apiUrl": api_url,
-        "restaurantKey": restaurant.widget_key,
-        "restaurantName": restaurant.name,
         "customers": [
             {"label": customer.label, "token": sign_customer_token(restaurant, customer, moment)}
             for customer in customers

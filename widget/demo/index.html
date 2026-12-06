@@ -101,9 +101,11 @@ docker compose up -d --build widget</pre>
 
     <h2 id="instalar">Como instalar o chat</h2>
     <div class="install">
-      <p>O restaurante cola uma única tag no próprio site, com a chave pública do widget. Esta página insere a mesma tag a partir da configuração gerada pelo seed:</p>
-      <pre id="snippet">A tag aparece aqui depois que o seed gerar a configuração.</pre>
-      <p>Para um cliente logado, o backend do restaurante assina um token com o segredo do widget e a página chama <code>AtendeAI.identify(token)</code>; ao sair, <code>AtendeAI.logout()</code>. Aqui, o seletor "Entrar como…" faz esse papel.</p>
+      <p>O restaurante cola uma única tag no próprio site, com a chave pública do widget. É a mesma tag que esta página traz no fim do HTML:</p>
+      <pre>&lt;script src="http://localhost:8030/atendeai-widget.js"
+        data-restaurant-key="rk_pub_demo_cantina_da_nonna"
+        data-api-url="http://localhost:8000" defer&gt;&lt;/script&gt;</pre>
+      <p>Para um cliente logado, o backend do restaurante assina um token com o segredo do widget e a página chama <code>AtendeAI.identify(token)</code>; ao sair, <code>AtendeAI.logout()</code>. Aqui, o seletor "Entrar como…" faz esse papel, com os tokens de teste que o seed gera em <code>demo-config.js</code>.</p>
     </div>
   </main>
 
@@ -115,27 +117,8 @@ docker compose up -d --build widget</pre>
       "use strict";
 
       const SELECTION_KEY = "atendeai-demo:customer";
-      const WIDGET_SRC = new URL("../atendeai-widget.js", window.location.href).href;
       const config = window.ATENDEAI_DEMO;
       const select = document.getElementById("login");
-
-      /**
-       * Monta, como texto, a tag que um restaurante real colaria no site.
-       */
-      function snippet() {
-        return "<script src=\"" + WIDGET_SRC + "\"\n        data-restaurant-key=\"" + config.restaurantKey + "\"\n        data-api-url=\"" + config.apiUrl + "\" defer><\/script>";
-      }
-
-      /**
-       * Insere a tag do widget na página, com a chave e o endereço da API do config.
-       */
-      function loadWidget() {
-        const script = document.createElement("script");
-        script.src = WIDGET_SRC;
-        script.dataset.restaurantKey = config.restaurantKey;
-        script.dataset.apiUrl = config.apiUrl;
-        document.body.appendChild(script);
-      }
 
       /**
        * Aplica a escolha do seletor: entra como o cliente de teste ou volta a ser visitante.
@@ -169,14 +152,15 @@ docker compose up -d --build widget</pre>
         sessionStorage.setItem(SELECTION_KEY, select.value);
         applySelection(select.value === "" ? -1 : Number(select.value));
       });
-      document.getElementById("snippet").textContent = snippet();
       window.addEventListener("atendeai:ready", function () {
         if (select.value !== "") {
           applySelection(Number(select.value));
         }
       });
-      loadWidget();
     })();
   </script>
+  <script src="http://localhost:8030/atendeai-widget.js"
+          data-restaurant-key="rk_pub_demo_cantina_da_nonna"
+          data-api-url="http://localhost:8000" defer></script>
 </body>
 </html>
