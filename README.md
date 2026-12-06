@@ -92,6 +92,8 @@ vários GB da versão com CUDA. Na primeira subida da API, o modelo de embedding
 | `LOG_LEVEL` | `INFO` | Nível do log (`DEBUG`, `INFO`, `WARNING`, `ERROR` ou `CRITICAL`). A partir de `WARNING`, a trilha do assistente some, menos as falhas. |
 | `BACKEND_HOST` | `127.0.0.1` | Só no Docker: endereço da máquina em que a porta é publicada. |
 | `BACKEND_PORT` | `8000` | Só no Docker: porta da máquina em que a API responde. |
+| `WIDGET_HOST` | `127.0.0.1` | Só no Docker: endereço da máquina em que o container do widget é publicado. |
+| `WIDGET_PORT` | `8030` | Só no Docker: porta em que o script do widget e a página de demonstração respondem. |
 
 ## Rodando a API
 
@@ -299,6 +301,75 @@ Respostas de erro:
 | `404` | A conversa não existe ou não é do cliente da sessão. |
 | `422` | Mensagem vazia ou com mais de 2000 caracteres, ou restrições fora do formato. |
 | `503` | A Groq está indisponível; nada foi gravado. |
+
+## Widget e página de demonstração
+
+A pasta `widget/` tem o chat que o restaurante coloca no próprio site
+(`atendeai-widget.js`, um arquivo de JavaScript sem build) e uma página
+estática de restaurante para testá-lo (`widget/demo/`). O compose sobe um
+container que serve os dois em <http://localhost:8030>, no papel da CDN.
+
+![Página de demonstração da Cantina da Nonna com o widget aberto: o visitante marcou "sem glúten", perguntou "tem massa?" e o assistente respondeu que não há massa sem glúten e sugeriu a Salada verde da horta](widget/demo.png)
+
+**Instalação num site.** O restaurante cola uma tag com a chave pública do
+widget dele (a `widget_key` do cadastro) e o endereço da API:
+
+    <script src="https://cdn.exemplo.com/atendeai-widget.js"
+            data-restaurant-key="rk_pub_..."
+            data-api-url="https://api.exemplo.com" defer></script>
+
+O site precisa estar entre as `widget_allowed_origins` do restaurante. Quando
+o cliente entra no site, a página chama `AtendeAI.identify(token)` com o token
+assinado pelo backend do restaurante (veja
+[Conversando com o assistente](#conversando-com-o-assistente)); quando ele
+sai, `AtendeAI.logout()`.
+
+**Roteiro da demonstração, do zero:**
+
+1. Preencha no `.env` a `GROQ_API_KEY`, a `ADMIN_API_KEY` e o
+   `WIDGET_SESSION_SECRET` (veja [Rodando com Docker](#rodando-com-docker)).
+2. Se houver um banco de uma versão anterior, recrie-o, preservando o cache do
+   modelo:
+
+       docker compose down
+       docker volume rm atendeai_data
+
+3. Suba a API e o widget:
+
+       docker compose up -d --build --wait
+
+4. Crie a Cantina da Nonna (cardápio fixo, sem OCR nem Groq) e gere a
+   configuração da página, com os tokens dos clientes de teste:
+
+       docker compose exec -T backend python -m scripts.seed_demo > widget/demo/demo-config.js
+
+   O `-T` é obrigatório: sem ele, o andamento do seed se mistura ao arquivo.
+
+5. Reconstrua o widget, para a imagem levar a configuração:
+
+       docker compose up -d --build widget
+
+6. Abra <http://localhost:8030/demo/>.
+
+Na página, o chat abre como visitante, que marca as restrições nos botões. O
+seletor "Entrar como…" do cabeçalho faz o papel do login do site: Ana ("sem
+lactose"), Bruno ("alergia a amendoim") e Carla ("vegetariano") entram com as
+restrições do token, só para leitura. Recarregar a página mantém a conversa.
+
+Cuidados:
+
+- **Abra pelo endereço `http://`, nunca como arquivo (`file://`)**: o
+  navegador manda `Origin: null`, e a Cantina só aceita
+  `http://localhost:8030`.
+- **A tag da página aponta para a API em `http://localhost:8000`.** Se o
+  `BACKEND_PORT` for outro, edite o `data-api-url` em `widget/demo/index.html`
+  e reconstrua o widget.
+- **O `demo-config.js` só vale para o banco que o gerou** e fica fora do git.
+  Rode o seed de novo depois de recriar o banco ou quando os tokens vencerem,
+  em 30 dias. Rodar mais de uma vez não duplica nada.
+- **Sem Docker:** com a API rodando, gere a configuração com
+  `cd backend && uv run python -m scripts.seed_demo > ../widget/demo/demo-config.js`
+  e sirva a pasta com `python3 -m http.server 8030 --bind 127.0.0.1 -d widget`.
 
 ## Lendo a trilha de uma resposta
 
